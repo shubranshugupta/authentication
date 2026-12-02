@@ -1,6 +1,7 @@
 # Local development. Active by default (see spring.profiles.default).
 # Values come from, highest priority first: environment variables, ./env.properties
-# at the project root (git-ignored), then the defaults below, which match docker-compose.yml.
+# in the working directory, i.e. backend/ (git-ignored), then the defaults below, which
+# match docker-compose.yml.
 spring:
     config:
         import: optional:file:./env.properties
