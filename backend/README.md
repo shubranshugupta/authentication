@@ -229,6 +229,7 @@ This section is for client developers: the rules your web or mobile app has to f
   - a password change ends every *other* session, and returns a new access token for this one;
   - an email change keeps every session.
 - The endpoints under `/api/v1/auth` ignore the `Authorization` header, so an expired access token never gets in the way of refreshing it.
+- **Other sites can't use the cookie.** A request from a page whose origin isn't in `CORS_ALLOWED_ORIGINS` is refused with `403` before it reaches the API (CORS), so another site can't make a browser refresh or log out. Requests without an `Origin` header, from scripts and apps, aren't affected.
 
 ### Emailed codes and links
 
@@ -293,7 +294,7 @@ Optional for every user. An authenticator app (Google Authenticator, Authy, 1Pas
 
 ### Sign in with Google
 
-On when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. In the [Google Cloud console](https://console.cloud.google.com), create an OAuth client of type **Web application** with this redirect URI: `http://localhost:8080/api/v1/auth/oauth2/callback/google` in development, `https://<your API host>/api/v1/auth/oauth2/callback/google` in production.
+On when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; `GET /api/v1/auth/providers` answers `{"google": true}` then, so the login page knows whether to show the button. In the [Google Cloud console](https://console.cloud.google.com), create an OAuth client of type **Web application** with this redirect URI: `http://localhost:8080/api/v1/auth/oauth2/callback/google` in development, `https://<your API host>/api/v1/auth/oauth2/callback/google` in production.
 
 1. Your web app sends the browser to `GET /api/v1/auth/oauth2/authorization/google`. This is a page navigation, not `fetch`.
 2. After Google, the browser comes back to `FRONTEND_URL/login/google#code=...`, or `#error=...`.
@@ -301,7 +302,7 @@ On when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. In the [Google Cl
 
 - **The code** works once, for one minute. It's in the URL fragment, so it never reaches a server log or a `Referer`.
 - **Matching accounts:** a Google account is matched by Google's user id. On the first sign-in, only an email Google says is verified is used:
-  - **no account has that email:** a new account is created, already verified, with a random password nobody knows. "Forgot password" sets a real one; it's needed to change the email, turn on two-factor authentication or delete the account;
+  - **no account has that email:** a new account is created, already verified, with a random password nobody knows (`hasPassword: false` in `GET /api/v1/users/me`). "Forgot password" sets a real one; it's needed to change the email, turn on two-factor authentication or delete the account;
   - **a verified account has it:** Google is linked to that account, and the owner is emailed;
   - **an unverified account has it:** Google takes it over and replaces its password, since anyone could have registered that address.
 - **Errors after `#error=`:**
@@ -356,6 +357,7 @@ No access token needed.
 | `POST /api/v1/auth/password-reset` | `email` | Emails a reset code |
 | `POST /api/v1/auth/password-reset/confirm` | `email`, `otp`, `password` | Sets the new password and ends every session |
 | `POST /api/v1/auth/email-change/undo` | `token`, `password` | Changes the email back, sets a new password, ends every session |
+| `GET /api/v1/auth/providers` | | Which ways to sign in besides a password are on: `{"google": true}` or `false` |
 
 ### The logged-in user
 
@@ -363,7 +365,7 @@ Needs `Authorization: Bearer <access token>`.
 
 | Endpoint | Body | What it does |
 |---|---|---|
-| `GET /api/v1/users/me` | | The profile |
+| `GET /api/v1/users/me` | | The profile: `email`, `firstName`, `lastName`, `role` (`USER` or `ADMIN`), and `hasPassword` (false for an account made by signing in with Google, until "forgot password" sets one) |
 | `PATCH /api/v1/users/me` | `firstName`, `lastName` (both optional) | Changes what's given. An empty `lastName` removes it. |
 | `PUT /api/v1/users/me/password` | `currentPassword`, `newPassword` | Changes the password, logs out every other device, returns a new `accessToken` |
 | `POST /api/v1/users/me/email` | `currentPassword`, `newEmail` | Emails a code to the new address |
@@ -505,7 +507,7 @@ The integration tests start real MySQL and Redis containers with [Testcontainers
 
 ### Database migrations
 
-[Flyway](https://documentation.red-gate.com/flyway) owns the schema: the migrations in `src/main/resources/db/migration` run at startup, and Hibernate only validates the result. Every schema change needs a new file (`V16__...sql`, and so on). **Never edit or delete a migration that has already run.** Databases that ran it refuse to start without it.
+[Flyway](https://documentation.red-gate.com/flyway) owns the schema: the migrations in `src/main/resources/db/migration` run at startup, and Hibernate only validates the result. Every schema change needs a new file (`V17__...sql`, and so on). **Never edit or delete a migration that has already run.** Databases that ran it refuse to start without it.
 
 ### Project structure
 
