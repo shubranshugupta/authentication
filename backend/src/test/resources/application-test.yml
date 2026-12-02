@@ -3,8 +3,12 @@
 # settings are needed here, and nothing is read from ./env.properties.
 auth:
     frontend-url: https://app.authcore.test/
-    # Register as ADMIN (AdminUserTests and AdminActionTests use one each).
-    admin-emails: first-admin@authcore.test, second-admin@authcore.test
+    # Register as ADMIN. One per test class that registers one (AdminUserTests,
+    # AdminActionTests, FrontendSupportTests): classes with the same settings share one
+    # database and one list of sent emails, so a second class could read the first one's
+    # verification link, whatever order they run in. (GoogleSignInTests has settings of
+    # its own, so its own database and emails.)
+    admin-emails: first-admin@authcore.test, second-admin@authcore.test, third-admin@authcore.test
     token:
         # Test-only key (base64 of "test-only-jwt-signing-key-for-authcore-integration-tests").
         secret-key: dGVzdC1vbmx5LWp3dC1zaWduaW5nLWtleS1mb3ItYXV0aGNvcmUtaW50ZWdyYXRpb24tdGVzdHM=

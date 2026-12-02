@@ -36,7 +36,8 @@ class FrontendSupportTests extends IntegrationTest {
 
     @Test
     void anAdminsProfileSaysAdmin() throws Exception {
-        String email = "second-admin@authcore.test"; // auth.admin-emails in application-test.yml
+        // auth.admin-emails in application-test.yml; this class's own, see there.
+        String email = "third-admin@authcore.test";
         jdbc.update("delete from users where email = ?", email);
 
         getProfile(registerVerifiedUserAndLogin(email)).andExpect(jsonPath("$.role").value("ADMIN"));
