@@ -3,10 +3,12 @@ package com.authcore.auth.auth;
 import java.time.Duration;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,6 +20,7 @@ import com.authcore.auth.ratelimit.RateLimit;
 import com.authcore.auth.ratelimit.RateLimiter;
 import com.authcore.auth.session.ClientInfo;
 import com.authcore.auth.session.DeviceService;
+import com.authcore.auth.social.GoogleSignIn;
 import com.authcore.auth.user.account.EmailChangeService;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -49,6 +52,8 @@ public class AuthController {
     private final EmailChangeService emailChangeService;
     private final RateLimiter rateLimiter;
     private final AuthConfigProperties authConfigProperties;
+    /** Only when GOOGLE_CLIENT_ID is set. */
+    private final ObjectProvider<GoogleSignIn> googleSignIn;
 
     @PostMapping("/register")
     public ResponseEntity<MsgResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
@@ -92,6 +97,15 @@ public class AuthController {
             // No cookies yet: the device cookie comes with the session.
             return ResponseEntity.ok(AuthResponse.secondFactorRequired(login.challenge()));
         return tokens(login.tokens(), cookie(DEVICE_COOKIE, login.deviceId(), DeviceService.REMEMBERED_FOR));
+    }
+
+    /**
+     * Which ways to sign in besides a password are on, for the web app's login page:
+     * {@code {"google": true}} when Google sign-in is set up.
+     */
+    @GetMapping("/providers")
+    public ResponseEntity<SignInProviders> providers() {
+        return ResponseEntity.ok(new SignInProviders(googleSignIn.getIfAvailable() != null));
     }
 
     @PostMapping("/refresh")

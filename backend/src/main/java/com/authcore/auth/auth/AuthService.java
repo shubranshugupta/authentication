@@ -282,7 +282,7 @@ public class AuthService {
         boolean reset = transaction.run(() -> tokens
                 .consumeCode(account.getId(), code, TokenPurpose.PASSWORD_RESET, user -> true)
                 .map(user -> {
-                    user.setPassword(passwordEncoder.encode(newPassword));
+                    user.choosePassword(passwordEncoder.encode(newPassword));
                     userRepository.save(user);
                     // Whoever knew the old password may be logged in.
                     sessions.endAll(user);
@@ -315,7 +315,7 @@ public class AuthService {
                     // A reset or another change raised the version, and ended this session.
                     .filter(found -> found.getTokenVersion() == checked.getTokenVersion())
                     .orElseThrow(() -> new InvalidTokenException(JwtService.INVALID_TOKEN));
-            user.setPassword(passwordHash);
+            user.choosePassword(passwordHash);
             // Throwing rolls the new password back.
             return sessions.endAllExcept(user, sessionId)
                     .orElseThrow(() -> new InvalidTokenException(JwtService.INVALID_TOKEN));

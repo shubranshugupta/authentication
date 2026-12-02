@@ -50,6 +50,16 @@ public class User {
     @Column(name = "password", nullable = false)
     private String password;
 
+    /**
+     * False while the password is a random one nobody knows: an account made by signing in
+     * with Google. Use {@link #choosePassword} and {@link #setUnknownPassword} to change it.
+     */
+    @Builder.Default
+    @Getter(lombok.AccessLevel.NONE)
+    @Setter(lombok.AccessLevel.NONE)
+    @Column(name = "has_password", nullable = false)
+    private boolean hasPassword = true;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false, nullable = false)
     private Instant createdAt;
@@ -75,6 +85,22 @@ public class User {
 
     public boolean isLocked() {
         return lockedAt != null;
+    }
+
+    public boolean hasPassword() {
+        return hasPassword;
+    }
+
+    /** A password the user chose: at a reset, a change, or when undoing an email change. */
+    public void choosePassword(String hash) {
+        this.password = hash;
+        this.hasPassword = true;
+    }
+
+    /** A random password nobody knows (signing in with Google): "forgot password" sets one. */
+    public void setUnknownPassword(String hash) {
+        this.password = hash;
+        this.hasPassword = false;
     }
 
     /** Makes every access token issued so far stop working. */

@@ -33,6 +33,8 @@ public class UserService {
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
+                .role(user.getRole())
+                .hasPassword(user.hasPassword())
                 .build();
     }
 

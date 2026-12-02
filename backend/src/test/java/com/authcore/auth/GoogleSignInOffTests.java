@@ -1,6 +1,7 @@
 package com.authcore.auth;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,13 @@ class GoogleSignInOffTests extends IntegrationTest {
         mvc.perform(get("/api/v1/auth/oauth2/authorization/google")).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/auth/oauth2/callback/google").param("code", "x").param("state", "y"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theLoginPageIsToldGoogleIsOff() throws Exception {
+        mvc.perform(get("/api/v1/auth/providers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.google").value(false));
     }
 
     @Test
