@@ -84,11 +84,35 @@ class GoogleSignInTests extends IntegrationTest {
         getProfile(accessToken(login))
                 .andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.firstName").value("Jane"))
-                .andExpect(jsonPath("$.lastName").value("Doe"));
+                .andExpect(jsonPath("$.lastName").value("Doe"))
+                .andExpect(jsonPath("$.role").value("USER"))
+                // No password anybody knows, and the web app can say so.
+                .andExpect(jsonPath("$.hasPassword").value(false));
         refresh(refreshCookie(login)).andExpect(status().isOk());
         assertThat(user(email).isEnabled()).isTrue();
-        // No password anybody knows.
         login(email, PASSWORD).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void forgotPasswordGivesAGoogleAccountAPassword() throws Exception {
+        String email = uniqueEmail();
+        String subject = UUID.randomUUID().toString();
+        exchange(signIn(subject, person(email)).get("code")).andExpect(status().isOk());
+
+        requestPasswordReset(email).andExpect(status().isOk());
+        confirmPasswordReset(email, passwordResetOtp(email), PASSWORD).andExpect(status().isOk());
+
+        getProfile(accessToken(email, PASSWORD)).andExpect(jsonPath("$.hasPassword").value(true));
+        // Signing in with Google again doesn't take it away.
+        getProfile(accessToken(exchange(signIn(subject, person(email)).get("code"))))
+                .andExpect(jsonPath("$.hasPassword").value(true));
+    }
+
+    @Test
+    void theLoginPageCanAskWhetherGoogleIsOn() throws Exception {
+        mvc.perform(get("/api/v1/auth/providers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.google").value(true));
     }
 
     @Test
@@ -121,9 +145,10 @@ class GoogleSignInTests extends IntegrationTest {
         String email = "first-admin@authcore.test"; // auth.admin-emails in application-test.yml
         jdbc.update("delete from users where email = ?", email);
 
-        exchange(signIn(person(email)).get("code")).andExpect(status().isOk());
+        ResultActions login = exchange(signIn(person(email)).get("code"));
 
         assertThat(user(email).getRole().name()).isEqualTo("ADMIN");
+        getProfile(accessToken(login)).andExpect(jsonPath("$.role").value("ADMIN"));
     }
 
     // ---- an account with the same email ----------------------------------------------------
@@ -135,7 +160,9 @@ class GoogleSignInTests extends IntegrationTest {
 
         ResultActions login = exchange(signIn(person(email)).get("code"));
 
-        getProfile(accessToken(login)).andExpect(jsonPath("$.email").value(email));
+        getProfile(accessToken(login))
+                .andExpect(jsonPath("$.email").value(email))
+                .andExpect(jsonPath("$.hasPassword").value(true));
         assertThat(htmlBody(awaitEmail(email, LINKED))).contains("Sign in with Google");
         // The password goes on working.
         login(email, PASSWORD).andExpect(status().isOk());
@@ -149,7 +176,10 @@ class GoogleSignInTests extends IntegrationTest {
 
         ResultActions login = exchange(signIn(person(email)).get("code"));
 
-        getProfile(accessToken(login)).andExpect(jsonPath("$.firstName").value("Jane"));
+        getProfile(accessToken(login))
+                .andExpect(jsonPath("$.firstName").value("Jane"))
+                // The squatter's password is gone, and nobody knows the new one.
+                .andExpect(jsonPath("$.hasPassword").value(false));
         // Verified now: "Forgot password" works for it.
         assertThat(user(email).isEnabled()).isTrue();
         requestPasswordReset(email).andExpect(status().isOk());

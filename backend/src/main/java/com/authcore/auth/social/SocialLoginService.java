@@ -116,7 +116,7 @@ public class SocialLoginService {
             how = user.isEnabled() ? How.LINKED : How.TAKEN_OVER;
             if (!user.isEnabled()) {
                 user.setEnabled(true);
-                user.setPassword(unusablePassword);
+                user.setUnknownPassword(unusablePassword);
                 user.setFirstName(firstName(profile, email));
                 user.setLastName(profile.familyName());
                 tokens.revoke(user.getId(), TokenPurpose.values());
@@ -130,6 +130,7 @@ public class SocialLoginService {
                     .lastName(profile.familyName())
                     .email(email)
                     .password(unusablePassword)
+                    .hasPassword(false)
                     .role(properties.isAdminEmail(email) ? Role.ADMIN : Role.USER)
                     .enabled(true)
                     .build();

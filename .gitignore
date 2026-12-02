@@ -91,6 +91,7 @@ application-local.properties
 
 ### Personal notes (not shared in the repository) ###
 IMPROVEMENTS.md
+frontend.md
 PHASE-*.md
 
 ### Logs and runtime files ###

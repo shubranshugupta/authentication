@@ -61,6 +61,14 @@ public class SecurityConfig {
         if (managementPort == serverPort && managementPort != 0)
             throw new IllegalStateException("MANAGEMENT_PORT must differ from SERVER_PORT: "
                     + "the metrics would be public on the API port.");
+        // No CSRF tokens, and no need for them (checked by FrontendSupportTests):
+        // - Logged-in requests carry the access token in the Authorization header, which a
+        //   browser never adds by itself, and there are no server sessions.
+        // - Only /auth/refresh and /auth/logout go by a cookie. A page of another site that
+        //   makes a browser send one names itself in the Origin header, and CORS (below)
+        //   refuses origins not in CORS_ALLOWED_ORIGINS with 403 before any controller
+        //   runs. The cookie is also SameSite=Strict by default.
+        // - The other public endpoints take JSON, which a plain HTML form can't send.
         http.csrf(csrf -> csrf
                 .disable())
                 // Uses the corsConfigurationSource bean below. CORS must run inside the

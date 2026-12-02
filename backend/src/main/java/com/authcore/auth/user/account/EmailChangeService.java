@@ -132,7 +132,7 @@ public class EmailChangeService {
                     .map(consumed -> {
                         User user = consumed.user();
                         user.setEmail(consumed.email());
-                        user.setPassword(passwordHash);
+                        user.choosePassword(passwordHash);
                         userRepository.saveAndFlush(user);
                         sessions.endAll(user);
                         // Codes sent to the address it had, which may not be the owner's.
