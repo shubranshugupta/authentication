@@ -21,6 +21,10 @@ jobs:
     name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The backend lives in backend/; the frontend will get its own folder and job.
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v7
 
@@ -29,6 +33,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: backend/pom.xml
 
       - name: Build and run the tests
         run: ./mvnw -B verify
@@ -38,7 +43,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: target/surefire-reports/
+          path: backend/target/surefire-reports/
           retention-days: 7
 
   docker:
@@ -55,7 +60,7 @@ jobs:
       - name: Build the image
         uses: docker/build-push-action@v7
         with:
-          context: .
+          context: backend
           push: false
           tags: authcore:ci
           cache-from: type=gha

@@ -1,3 +1,7 @@
+# The project's name, not the folder's: the containers and the MySQL volume keep the names
+# they had before the backend moved into backend/ (authentication-mysql-1, and so on).
+name: authentication
+
 # Local development services: MySQL, Redis and Mailpit.
 #
 # Start them with the same settings the app reads:

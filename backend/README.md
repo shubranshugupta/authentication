@@ -1,7 +1,7 @@
 # AuthCore
 
 [![CI](https://github.com/shubranshugupta/authentication/actions/workflows/ci.yml/badge.svg)](https://github.com/shubranshugupta/authentication/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
 
 AuthCore is a stand-alone authentication service: a REST API that handles sign-up, login and everything around them, so that your apps don't have to. It's built with Spring Boot 4 and Java 21, stores its data in MySQL, and uses Redis for rate limits.
 
@@ -11,7 +11,7 @@ It covers:
 - **Protection:** rate limits, security emails to the account owner, an audit log.
 - **Admin tools:** listing users, locking and unlocking accounts, changing roles.
 
-It's API-only: a web frontend that uses it is planned.
+This folder is the backend: an API only. The web frontend that uses it will live next to it, in `../frontend`.
 
 ## Contents
 
@@ -63,10 +63,12 @@ You need **Java 21** or newer and **Docker**. Maven is included as the wrapper: 
 
 ```bash
 git clone https://github.com/shubranshugupta/authentication.git
-cd authentication
+cd authentication/backend
 ```
 
-**2. Create `env.properties`** at the project root. It's git-ignored, so your keys stay out of the repository.
+Every command below runs in the `backend` folder.
+
+**2. Create `env.properties`** in the `backend` folder. It's git-ignored, so your keys stay out of the repository.
 
 ```bash
 cp env.properties.example env.properties
@@ -133,7 +135,7 @@ If you hit a rate limit while testing, clear the counters with `docker compose e
 
 ## Configuration
 
-Every setting is an environment variable. In development, the app also reads `./env.properties`, and environment variables take priority over it.
+Every setting is an environment variable. In development, the app also reads `env.properties` from the folder it runs in (`backend/`), and environment variables take priority over it. In your IDE, set the run configuration's working directory to `backend/`.
 
 **Profiles**
 
@@ -426,6 +428,8 @@ Every error is a `ProblemDetail` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9
 
 ### Docker
 
+From the `backend` folder:
+
 ```bash
 docker build -t authcore .
 ```
@@ -529,4 +533,4 @@ Contributions are welcome. Fork the repository, make your change on a branch wit
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](../LICENSE).
