@@ -14,7 +14,9 @@ export const db = {
   cookieSession: null as string | null,
   accessTokens: new Map<string, string>(),
   verifyTokens: new Map<string, string>(),
-  calls: { refresh: 0, confirm: 0, resend: 0, logout: 0 },
+  /** email → the reset code last sent to it. */
+  resetCodes: new Map<string, string>(),
+  calls: { refresh: 0, confirm: 0, resend: 0, logout: 0, resetRequest: 0, resetConfirm: 0 },
 }
 
 let tokenCounter = 0
@@ -24,7 +26,8 @@ export function resetDb() {
   db.cookieSession = null
   db.accessTokens.clear()
   db.verifyTokens.clear()
-  db.calls = { refresh: 0, confirm: 0, resend: 0, logout: 0 }
+  db.resetCodes.clear()
+  db.calls = { refresh: 0, confirm: 0, resend: 0, logout: 0, resetRequest: 0, resetConfirm: 0 }
 }
 
 export function addUser(overrides: Partial<FakeUser> = {}): FakeUser {
@@ -110,6 +113,23 @@ export const handlers = [
     db.verifyTokens.delete(token)
     db.users.get(email)!.verified = true
     return HttpResponse.json({ msg: 'Email verified successfully' })
+  }),
+
+  http.post(`${API}/api/v1/auth/password-reset`, async ({ request }) => {
+    db.calls.resetRequest++
+    const { email = '' } = (await request.json()) as Body
+    if (db.users.has(email)) db.resetCodes.set(email, '12345678')
+    return HttpResponse.json({ msg: 'If an account with this email exists, a password reset email has been sent.' })
+  }),
+
+  http.post(`${API}/api/v1/auth/password-reset/confirm`, async ({ request }) => {
+    db.calls.resetConfirm++
+    const { email = '', otp, password = '' } = (await request.json()) as Body
+    if (!db.resetCodes.has(email) || db.resetCodes.get(email) !== otp) return problem(400, 'INVALID_CODE')
+    db.resetCodes.delete(email)
+    db.users.get(email)!.password = password
+    if (db.cookieSession === email) db.cookieSession = null // ends every session
+    return HttpResponse.json({ msg: 'Password reset successfully' })
   }),
 
   http.get(`${API}/api/v1/users/me`, ({ request }) => {

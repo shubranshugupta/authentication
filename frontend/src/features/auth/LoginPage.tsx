@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { FormAlert } from '@/components/form/FormAlert'
@@ -33,6 +33,7 @@ export function LoginPage() {
     defaultValues: { email: (location.state as LoginLocationState)?.email ?? '', password: '' },
   })
   const [unmatched, setUnmatched] = useState<Record<string, string>>({})
+  const typedEmail = useWatch({ control: form.control, name: 'email' })
 
   const submit = useMutation({
     mutationFn: async (values: Values) => {
@@ -81,7 +82,15 @@ export function LoginPage() {
           <FormField label="Email" error={errors.email?.message}>
             {(control) => <Input {...control} type="email" autoComplete="username" {...form.register('email')} />}
           </FormField>
-          <FormField label="Password" error={errors.password?.message}>
+          <FormField
+            label="Password"
+            error={errors.password?.message}
+            action={
+              <TextLink to="/forgot-password" state={{ email: typedEmail }} className="text-sm font-normal">
+                Forgot password?
+              </TextLink>
+            }
+          >
             {(control) => <PasswordInput {...control} autoComplete="current-password" {...form.register('password')} />}
           </FormField>
           <SubmitButton pending={submit.isPending}>Log in</SubmitButton>

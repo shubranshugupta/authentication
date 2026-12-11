@@ -60,3 +60,4 @@ export type Problem = {
 // Request bodies.
 export type LoginRequest = { email: string; password: string }
 export type RegisterRequest = { firstName: string; lastName?: string; email: string; password: string }
+export type ResetPasswordRequest = { email: string; otp: string; password: string }
