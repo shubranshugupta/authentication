@@ -2,7 +2,6 @@ import { Navigate, createBrowserRouter, type RouteObject } from 'react-router'
 import { AccountLayout } from '@/components/layout/AccountLayout'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { AuthLayout } from '@/components/layout/AuthLayout'
-import { ComingSoon } from '@/components/layout/ComingSoon'
 import { FullPageLoader } from '@/components/layout/FullPageLoader'
 import { GoodbyePage } from '@/features/account/GoodbyePage'
 import { UndoEmailChangePage } from '@/features/account/UndoEmailChangePage'
@@ -65,7 +64,10 @@ export const routes: RouteObject[] = [
                     path: 'security',
                     lazy: async () => ({ Component: (await import('@/features/account/SecurityPage')).SecurityPage }),
                   },
-                  { path: 'sessions', element: <ComingSoon title="Sessions" step={4} /> },
+                  {
+                    path: 'sessions',
+                    lazy: async () => ({ Component: (await import('@/features/sessions/SessionsPage')).SessionsPage }),
+                  },
                   {
                     path: 'email',
                     lazy: async () => ({ Component: (await import('@/features/account/EmailPage')).EmailPage }),

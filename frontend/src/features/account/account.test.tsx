@@ -23,7 +23,7 @@ describe('profile', () => {
 })
 
 describe('change password', () => {
-  it('changes it and logs the other devices out', async () => {
+  it('changes it, keeps this device logged in, and logs the others out', async () => {
     const view = await renderLoggedIn('/account/security')
     await view.user.type(await screen.findByLabelText('Current password'), 'correct-horse-battery')
     await view.user.type(screen.getByLabelText('New password', { exact: true }), 'a-brand-new-password')
@@ -33,6 +33,13 @@ describe('change password', () => {
     expect(await screen.findByText(/Password changed/)).toBeInTheDocument()
     expect(db.users.get('jane@example.com')?.password).toBe('a-brand-new-password')
     expect(db.sessions.map((s) => s.id)).toEqual([1])
+
+    // Still logged in: the next request uses the new access token, without a refresh.
+    const refreshes = db.calls.refresh
+    await view.user.click(screen.getByRole('link', { name: 'Sessions' }))
+    expect(await screen.findByText('Chrome on Windows')).toBeInTheDocument()
+    expect(db.calls.refresh).toBe(refreshes)
+    expect(view.location()).toBe('/account/sessions')
   })
 
   it('puts a wrong current password on its field', async () => {
