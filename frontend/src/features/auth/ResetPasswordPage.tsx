@@ -20,6 +20,7 @@ import { FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { requestPasswordReset, resetPassword } from '@/lib/api/auth'
 import { ErrorCode, describeError, isApiError } from '@/lib/api/errors'
+import { useAuth } from '@/lib/auth/context'
 import { applyFieldErrors } from '@/lib/forms/apply-errors'
 import { email, emailedCode, newPassword } from '@/lib/forms/schemas'
 import { useCooldown } from '@/lib/use-cooldown'
@@ -36,6 +37,7 @@ const RESEND_AFTER_SECONDS = 60
 
 export function ResetPasswordPage() {
   const navigate = useNavigate()
+  const { status, signOut } = useAuth()
   const state = useLocation().state as ResetPasswordLocationState
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -47,7 +49,10 @@ export function ResetPasswordPage() {
 
   const submit = useMutation({
     mutationFn: resetPassword,
-    onSuccess: (_, { email }) => {
+    onSuccess: async (_, { email }) => {
+      // A reset ends every session. A logged-in user (setting a first password for a
+      // Google account) is logged out here too.
+      if (status === 'authenticated') await signOut()
       toast.success('Your password was reset, and every device was logged out. Log in with the new password.')
       void navigate('/login', { replace: true, state: { email } satisfies LoginLocationState })
     },
