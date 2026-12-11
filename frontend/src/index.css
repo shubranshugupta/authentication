@@ -144,6 +144,20 @@
   }
 }
 
+/* Shown only if the wait is long enough to notice. */
+@utility animate-delayed-fade-in {
+  animation: delayed-fade-in 0.2s ease-out 0.3s both;
+}
+
+@keyframes delayed-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* No motion for people who ask for none. */
 @media (prefers-reduced-motion: reduce) {
   *,
