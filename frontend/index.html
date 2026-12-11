@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>AuthCore</title>
+    <!--
+      Sets the theme before anything renders, so the page never flashes the wrong one.
+      Keep it in step with src/lib/theme/theme.ts. With a Content Security Policy, allow this
+      script by its hash (frontend.md, section 9).
+    -->
+    <script>
+      ;(() => {
+        let theme = 'system'
+        try {
+          theme = localStorage.getItem('theme') ?? 'system'
+        } catch {}
+        const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.toggle('dark', dark)
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

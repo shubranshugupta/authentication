@@ -89,6 +89,14 @@ application-local.properties
 *.jks
 *.keystore
 
+### Frontend (Node, Vite, Vitest, Playwright) ###
+node_modules/
+frontend/dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
 ### Personal notes (not shared in the repository) ###
 IMPROVEMENTS.md
 frontend.md
