@@ -14,6 +14,27 @@ It must run on port 3000: the backend's emails link to `FRONTEND_URL`, which is
 `http://localhost:3000` in development. `strictPort` makes Vite stop instead of moving to
 another port.
 
+## Pages
+
+| Path                                         | Page                                                                                                  |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `/login`, `/login/2fa`                       | Log in, then the code from an authenticator app or a recovery code if two-factor authentication is on |
+| `/login/google`                              | Where Google sign-in returns                                                                          |
+| `/register`, `/check-email`, `/verify-email` | Sign up and verify the email                                                                          |
+| `/forgot-password`, `/reset-password`        | Reset a forgotten password with an emailed code                                                       |
+| `/undo-email-change`                         | Undo an email change, from the link sent to the old address                                           |
+| `/account`                                   | Profile                                                                                               |
+| `/account/security`                          | Change or set the password, two-factor authentication, recovery codes                                 |
+| `/account/sessions`                          | The devices that are logged in; log out of one or all                                                 |
+| `/account/email`                             | Change the email                                                                                      |
+| `/account/delete`                            | Delete the account                                                                                    |
+| `/admin/users`, `/admin/users/:id`           | Admins only: the users, and locking, logging out, roles and 2FA for each                              |
+| `/goodbye`                                   | After deleting the account                                                                            |
+
+The access token is kept in memory only; the refresh token is an HttpOnly cookie the
+backend sets. On load, and whenever the access token expires, the app asks the backend for a
+new one, so a reload keeps you logged in. Logging out in one tab logs out every tab.
+
 ## Scripts
 
 | Script                            | What it does                                  |
@@ -25,10 +46,71 @@ another port.
 | `npm run format` / `format:check` | Prettier                                      |
 | `npm run typecheck`               | `tsc -b`                                      |
 | `npm test`                        | Vitest (`npm test -- --run` for a single run) |
-| `npm run e2e`                     | Playwright                                    |
+| `npm run e2e`                     | Playwright, against the real backend          |
+
+## Tests
+
+The unit tests (`*.test.ts(x)`, next to the code) use Vitest and Testing Library against a
+fake backend built with MSW, in `src/test/`. They need nothing running.
+
+### End-to-end tests
+
+The Playwright tests in `e2e/` drive Chromium through the built app against the real
+backend, and read the verification links and codes from Mailpit's API:
+
+- **auth**: register, verify the email, log in, reload, log out; a wrong password; reset a
+  forgotten password.
+- **two-factor**: turn it on, log in with the app's code and with a recovery code, turn it
+  off. The test computes the app's codes from the setup key. It takes up to two minutes,
+  because each code has to come from a new 30-second window.
+- **accessibility**: [axe](https://github.com/dequelabs/axe-core) on every page, in the
+  light and the dark theme, against WCAG 2.1 A and AA.
+
+Start the backend and its services as in its [README](../backend/README.md#quick-start), then:
+
+```bash
+npx playwright install chromium   # once
+npm run e2e
+```
+
+`npm run e2e` builds the app and serves it on port 3000, so stop `npm run dev` first.
+These variables change what it talks to:
+
+| Variable          | Default                 | What it is                                                                                                      |
+| ----------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `E2E_API_URL`     | `http://localhost:8080` | The backend                                                                                                     |
+| `E2E_MAILPIT_URL` | `http://localhost:8025` | Mailpit's web UI and API                                                                                        |
+| `E2E_ADMIN_EMAIL` | not set                 | An email in the backend's `AUTH_ADMIN_EMAILS`. Set it to check the admin pages too; they are skipped otherwise. |
+
+One run registers about 8 accounts. The backend allows 20 registrations an hour from one IP,
+so a third run within the hour gets `429`. To reset the limits, clear the counters, which are all Redis holds:
+`docker compose exec redis redis-cli flushdb` in `backend/`.
+
+A failed test leaves a trace in `test-results/`: open it with
+`npx playwright show-trace <path>/trace.zip`.
+
+## Accessibility
+
+The pages are built to WCAG 2.1 AA in both themes: Lighthouse scores every public page 100
+for accessibility, and the axe tests above guard the rest. Everything works from the
+keyboard, with a "Skip to content" link, visible focus, and dialogs that keep focus inside
+and give it back when they close. Animations stop under `prefers-reduced-motion`.
+
+## Project structure
+
+```
+src/
+├── app/          The router, providers, and the error and 404 pages
+├── components/   Shared pieces: layout, form fields, dialogs; ui/ is shadcn/ui
+├── features/     The pages: auth, account, sessions, admin
+├── lib/          The API client, auth state, form rules (Zod), theme, formatting
+└── test/         The fake backend and helpers for the unit tests
+e2e/              The Playwright tests
+```
 
 ## Stack
 
 Vite, React 19, TypeScript (strict), React Router, TanStack Query, React Hook Form with
-Zod, Tailwind CSS 4 and shadcn/ui (Radix). Components in `src/components/ui` are generated
+Zod, Tailwind CSS 4 and shadcn/ui (Radix). Tests: Vitest, Testing Library, MSW and
+Playwright. Components in `src/components/ui` are generated
 by shadcn/ui and are ours to change.
