@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ShieldCheckIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -21,6 +20,7 @@ import { changePassword } from '@/lib/api/users'
 import { useAuth } from '@/lib/auth/context'
 import { applyFieldErrors } from '@/lib/forms/apply-errors'
 import { currentPassword, newPassword, passwordsMatch } from '@/lib/forms/schemas'
+import { TwoFactorCard } from './TwoFactorCard'
 
 const schema = z
   .object({ currentPassword, password: newPassword, confirmPassword: z.string() })
@@ -37,11 +37,7 @@ export function SecurityPage() {
         <SettingsCard title="Password" description="Changing it logs out every other device. This one stays logged in.">
           {user.hasPassword ? <ChangePasswordForm /> : <SetPasswordFirst email={user.email} action="change it" />}
         </SettingsCard>
-        <SettingsCard title="Two-factor authentication" description="A code from an authenticator app at every login.">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <ShieldCheckIcon className="size-4" aria-hidden /> Setting it up arrives in step 5 of the plan.
-          </p>
-        </SettingsCard>
+        <TwoFactorCard />
       </div>
     </>
   )
