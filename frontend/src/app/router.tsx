@@ -13,7 +13,7 @@ import { RegisterPage } from '@/features/auth/RegisterPage'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
 import { TwoFactorPage } from '@/features/auth/TwoFactorPage'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
-import { GuestOnly, RequireAuth } from '@/lib/auth/guards'
+import { GuestOnly, RequireAdmin, RequireAuth } from '@/lib/auth/guards'
 import { NotFoundPage } from './NotFoundPage'
 import { RouteErrorPage } from './RouteErrorPage'
 
@@ -80,6 +80,21 @@ export const routes: RouteObject[] = [
                     lazy: async () => ({
                       Component: (await import('@/features/account/DeleteAccountPage')).DeleteAccountPage,
                     }),
+                  },
+                ],
+              },
+              {
+                path: 'admin',
+                element: <RequireAdmin />,
+                children: [
+                  { index: true, element: <Navigate to="/admin/users" replace /> },
+                  {
+                    path: 'users',
+                    lazy: async () => ({ Component: (await import('@/features/admin/UsersPage')).UsersPage }),
+                  },
+                  {
+                    path: 'users/:id',
+                    lazy: async () => ({ Component: (await import('@/features/admin/UserPage')).UserPage }),
                   },
                 ],
               },
