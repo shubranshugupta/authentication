@@ -10,11 +10,8 @@ import { routes } from '@/app/router'
  * in development (so effects run twice, and one-time actions must be guarded).
  */
 export function renderApp(path = '/', state?: unknown) {
-  const router = createMemoryRouter(routes, {
-    initialEntries: [
-      { pathname: path.split('?')[0], search: path.includes('?') ? `?${path.split('?')[1]}` : '', state },
-    ],
-  })
+  const { pathname, search, hash } = new URL(path, 'http://app.test')
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname, search, hash, state }] })
   const user = userEvent.setup()
   const view = render(
     <StrictMode>

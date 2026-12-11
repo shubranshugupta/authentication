@@ -1,8 +1,12 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { setAccessToken } from '@/lib/api/client'
 import { resetDb, server } from './backend'
+
+// findBy* waits 1 s by default. With every test file running at once, a lazily loaded
+// account page can take longer than that to appear, and a test fails for no real reason.
+configure({ asyncUtilTimeout: 3000 })
 
 // The fake backend. A request it has no handler for fails the test.
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
@@ -49,6 +53,7 @@ afterEach(() => {
   resetDb()
   setAccessToken(null)
   localStorage.clear()
+  sessionStorage.clear()
   systemDark = false
   listeners.clear()
   document.documentElement.className = ''

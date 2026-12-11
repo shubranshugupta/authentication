@@ -1,4 +1,4 @@
-import { api } from './client'
+import { API, api } from './client'
 import type {
   AuthResponse,
   LoginRequest,
@@ -23,4 +23,9 @@ export const confirmEmail = (token: string) => post<Message>('/email-verificatio
 export const requestPasswordReset = (email: string) => post<Message>('/password-reset', { email })
 export const resetPassword = (body: ResetPasswordRequest) => post<Message>('/password-reset/confirm', body)
 export const undoEmailChange = (body: UndoEmailChangeRequest) => post<Message>('/email-change/undo', body)
+export const PROVIDERS_QUERY_KEY = ['providers'] as const
 export const getProviders = () => api<SignInProviders>(`${AUTH}/providers`)
+/** Finishes a Google sign-in with the one-minute code from /login/google#code=... */
+export const exchangeGoogleCode = (code: string) => post<AuthResponse>('/oauth2/exchange', { code })
+/** Not a fetch: the browser goes there, then to Google, then back to /login/google. */
+export const GOOGLE_SIGN_IN_URL = `${API}${AUTH}/oauth2/authorization/google`

@@ -1,7 +1,8 @@
 import { ApiError } from './errors'
 import type { AuthResponse } from './types'
 
-const API = import.meta.env.VITE_API_URL
+/** The backend's address. Exported for the one page navigation to it: Google sign-in. */
+export const API = import.meta.env.VITE_API_URL
 if (!API) throw new Error('VITE_API_URL is not set: copy frontend/.env.example to frontend/.env.local')
 
 // The access token lives in memory only: never in localStorage or sessionStorage, where
