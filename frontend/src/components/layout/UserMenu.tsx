@@ -1,4 +1,4 @@
-import { LogOutIcon, UserIcon } from 'lucide-react'
+import { LogOutIcon, ShieldIcon, UserIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -43,6 +43,13 @@ export function UserMenu() {
             <UserIcon aria-hidden /> Account
           </Link>
         </DropdownMenuItem>
+        {user.role === 'ADMIN' && (
+          <DropdownMenuItem asChild>
+            <Link to="/admin">
+              <ShieldIcon aria-hidden /> Admin
+            </Link>
+          </DropdownMenuItem>
+        )}
         {/* RequireAuth then goes to /login. */}
         <DropdownMenuItem onSelect={() => void signOut()}>
           <LogOutIcon aria-hidden /> Log out

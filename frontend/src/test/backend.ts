@@ -1,13 +1,13 @@
 import { HttpResponse, http, type JsonBodyType } from 'msw'
 import { setupServer } from 'msw/node'
-import type { Me, Session } from '@/lib/api/types'
+import type { AdminUser, Me, Session } from '@/lib/api/types'
 
 // A small fake of the backend, enough for the frontend's flows. It keeps one browser's
 // refresh cookie as `db.cookieSession`: the email of the user it belongs to, or null.
 
 export const API = 'http://api.test'
 
-type FakeUser = Me & { password: string; verified: boolean; locked: boolean; twoFactor: boolean }
+type FakeUser = Me & { id: number; password: string; verified: boolean; locked: boolean; twoFactor: boolean }
 
 export const db = {
   users: new Map<string, FakeUser>(),
@@ -35,8 +35,10 @@ export const db = {
 }
 
 let tokenCounter = 0
+let userIds = 0
 
 export function resetDb() {
+  userIds = 0
   db.users.clear()
   db.cookieSession = null
   db.accessTokens.clear()
@@ -55,6 +57,7 @@ export function resetDb() {
 
 export function addUser(overrides: Partial<FakeUser> = {}): FakeUser {
   const user: FakeUser = {
+    id: ++userIds,
     email: 'jane@example.com',
     firstName: 'Jane',
     lastName: 'Doe',
@@ -410,6 +413,99 @@ handlers.push(
     if (!checkCode(code)) return problem(400, 'INVALID_CODE')
     db.totp.recoveryCodes = RECOVERY_CODES.map((c) => c.replace('abcd', 'wxyz'))
     return HttpResponse.json({ recoveryCodes: db.totp.recoveryCodes })
+  }),
+)
+
+/** The logged-in admin, or the 401/403 the backend answers instead. */
+function authAdmin(request: Request) {
+  const auth = authUser(request)
+  if (!auth) return { refused: unauthorized() }
+  if (auth.user.role !== 'ADMIN') return { refused: problem(403, 'ACCESS_DENIED') }
+  return { admin: auth.user }
+}
+
+const toAdminUser = (u: FakeUser): AdminUser => ({
+  id: u.id,
+  email: u.email,
+  firstName: u.firstName,
+  lastName: u.lastName,
+  role: u.role,
+  emailVerified: u.verified,
+  locked: u.locked,
+  twoFactorEnabled: u.twoFactor,
+  createdAt: new Date(Date.UTC(2026, 0, u.id)).toISOString(),
+  updatedAt: new Date(Date.UTC(2026, 5, u.id)).toISOString(),
+})
+
+const userById = (id: unknown) => [...db.users.values()].find((u) => u.id === Number(id))
+
+/** An admin action: the admin's password, then the user, then the change. */
+function adminAction(
+  method: 'post' | 'put',
+  path: string,
+  change: (user: FakeUser, admin: FakeUser, body: Body) => Response | void,
+) {
+  return http[method](`${API}/api/v1/admin/users/:id/${path}`, async ({ request, params }) => {
+    const { admin, refused } = authAdmin(request)
+    if (refused) return refused
+    const body = (await request.json()) as Body
+    if (body.password !== admin.password) return problem(403, 'WRONG_PASSWORD')
+    const user = userById(params.id)
+    if (!user) return problem(404, 'USER_NOT_FOUND')
+    return change(user, admin, body) ?? HttpResponse.json(toAdminUser(user))
+  })
+}
+
+const notOnSelf = (user: FakeUser, admin: FakeUser) =>
+  user.id === admin.id ? problem(409, 'ADMIN_ACTION_REFUSED', { detail: 'Admins can’t do this to themselves.' }) : null
+
+handlers.push(
+  http.get(`${API}/api/v1/admin/users`, ({ request }) => {
+    const { refused } = authAdmin(request)
+    if (refused) return refused
+    const url = new URL(request.url)
+    const page = Number(url.searchParams.get('page') ?? 0)
+    const size = Number(url.searchParams.get('size') ?? 20)
+    const all = [...db.users.values()].sort((a, b) => a.id - b.id)
+    return HttpResponse.json({
+      users: all.slice(page * size, page * size + size).map(toAdminUser),
+      page,
+      size,
+      totalElements: all.length,
+      totalPages: Math.ceil(all.length / size),
+    })
+  }),
+
+  http.get(`${API}/api/v1/admin/users/:id`, ({ request, params }) => {
+    const { refused } = authAdmin(request)
+    if (refused) return refused
+    const user = userById(params.id)
+    return user ? HttpResponse.json(toAdminUser(user)) : problem(404, 'USER_NOT_FOUND')
+  }),
+
+  adminAction('post', 'lock', (user, admin) => {
+    const no = notOnSelf(user, admin)
+    if (no) return no
+    user.locked = true
+  }),
+  adminAction('post', 'unlock', (user) => {
+    user.locked = false
+  }),
+  adminAction('post', 'logout', (user) => {
+    if (db.cookieSession === user.email) endThisSession()
+    return HttpResponse.json({ msg: 'Logged out of every device.' })
+  }),
+  adminAction('put', 'role', (user, admin, { role }) => {
+    const no = notOnSelf(user, admin)
+    if (no) return no
+    user.role = role === 'ADMIN' ? 'ADMIN' : 'USER'
+  }),
+  adminAction('post', '2fa/disable', (user, admin) => {
+    const no = notOnSelf(user, admin)
+    if (no) return no
+    if (!user.twoFactor)
+      return problem(409, 'ADMIN_ACTION_REFUSED', { detail: 'Two-factor authentication is off for this user already.' })
+    user.twoFactor = false
   }),
 )
 
