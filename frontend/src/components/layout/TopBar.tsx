@@ -1,5 +1,6 @@
 import { Logo } from './Logo'
 import { ThemeToggle } from './ThemeToggle'
+import { UserMenu } from './UserMenu'
 
 export function TopBar() {
   return (
@@ -8,7 +9,7 @@ export function TopBar() {
         <Logo />
         <div className="flex items-center gap-1">
           <ThemeToggle />
-          {/* The user menu (initials, Log out) comes with the auth state, in step 2. */}
+          <UserMenu />
         </div>
       </div>
     </header>

@@ -19,5 +19,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
+    // The fake backend in src/test/backend.ts answers here.
+    env: { VITE_API_URL: 'http://api.test' },
   },
 })
