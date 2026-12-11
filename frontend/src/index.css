@@ -169,3 +169,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* NavigationProgress: a segment sliding across the top of the page. */
+@keyframes navigation-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
