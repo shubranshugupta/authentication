@@ -2,7 +2,9 @@ import { Navigate, createBrowserRouter, type RouteObject } from 'react-router'
 import { AccountLayout } from '@/components/layout/AccountLayout'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { AuthLayout } from '@/components/layout/AuthLayout'
-import { ComingSoon } from '@/components/layout/ComingSoon'
+import { FullPageLoader } from '@/components/layout/FullPageLoader'
+import { GoodbyePage } from '@/features/account/GoodbyePage'
+import { UndoEmailChangePage } from '@/features/account/UndoEmailChangePage'
 import { CheckEmailPage } from '@/features/auth/CheckEmailPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -19,6 +21,7 @@ import { RouteErrorPage } from './RouteErrorPage'
 export const routes: RouteObject[] = [
   {
     errorElement: <RouteErrorPage />,
+    hydrateFallbackElement: <FullPageLoader />,
     children: [
       { index: true, element: <Navigate to="/account" replace /> },
       {
@@ -31,12 +34,15 @@ export const routes: RouteObject[] = [
               { path: 'login/2fa', element: <TwoFactorPlaceholder /> },
               { path: 'register', element: <RegisterPage /> },
               { path: 'check-email', element: <CheckEmailPage /> },
-              { path: 'forgot-password', element: <ForgotPasswordPage /> },
-              { path: 'reset-password', element: <ResetPasswordPage /> },
             ],
           },
-          // Anyone: the link may be opened while logged in, or in another browser.
+          // Anyone: opened from an email, maybe while logged in or in another browser.
           { path: 'verify-email', element: <VerifyEmailPage /> },
+          { path: 'undo-email-change', element: <UndoEmailChangePage /> },
+          // Anyone: a Google account sets its first password this way while logged in.
+          { path: 'forgot-password', element: <ForgotPasswordPage /> },
+          { path: 'reset-password', element: <ResetPasswordPage /> },
+          { path: 'goodbye', element: <GoodbyePage /> },
         ],
       },
       {
@@ -48,12 +54,30 @@ export const routes: RouteObject[] = [
               {
                 path: 'account',
                 element: <AccountLayout />,
+                // Loaded when first opened, so the login page doesn't wait for them.
                 children: [
-                  { index: true, element: <ComingSoon title="Profile" step={4} /> },
-                  { path: 'security', element: <ComingSoon title="Security" step={4} /> },
-                  { path: 'sessions', element: <ComingSoon title="Sessions" step={4} /> },
-                  { path: 'email', element: <ComingSoon title="Email" step={4} /> },
-                  { path: 'delete', element: <ComingSoon title="Danger zone" step={4} /> },
+                  {
+                    index: true,
+                    lazy: async () => ({ Component: (await import('@/features/account/ProfilePage')).ProfilePage }),
+                  },
+                  {
+                    path: 'security',
+                    lazy: async () => ({ Component: (await import('@/features/account/SecurityPage')).SecurityPage }),
+                  },
+                  {
+                    path: 'sessions',
+                    lazy: async () => ({ Component: (await import('@/features/sessions/SessionsPage')).SessionsPage }),
+                  },
+                  {
+                    path: 'email',
+                    lazy: async () => ({ Component: (await import('@/features/account/EmailPage')).EmailPage }),
+                  },
+                  {
+                    path: 'delete',
+                    lazy: async () => ({
+                      Component: (await import('@/features/account/DeleteAccountPage')).DeleteAccountPage,
+                    }),
+                  },
                 ],
               },
             ],

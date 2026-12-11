@@ -12,6 +12,7 @@ import { TextLink } from '@/components/layout/TextLink'
 import { FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { requestPasswordReset } from '@/lib/api/auth'
+import { useAuth } from '@/lib/auth/context'
 import { applyFieldErrors } from '@/lib/forms/apply-errors'
 import { email } from '@/lib/forms/schemas'
 import type { ResetPasswordLocationState } from './ResetPasswordPage'
@@ -21,7 +22,8 @@ type Values = z.infer<typeof schema>
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate()
-  const given = (useLocation().state as { email?: string } | null)?.email ?? ''
+  const { user } = useAuth()
+  const given = (useLocation().state as { email?: string } | null)?.email ?? user?.email ?? ''
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: given } })
   const [unmatched, setUnmatched] = useState<Record<string, string>>({})
 

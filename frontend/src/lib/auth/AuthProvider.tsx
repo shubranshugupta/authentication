@@ -13,7 +13,7 @@ type Session = 'checking' | 'active' | 'none'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [session, setSession] = useState<Session>(() => (hasAccessToken() ? 'active' : 'checking'))
-  const [signedOut, setSignedOut] = useState(false)
+  const [signedOutTo, setSignedOutTo] = useState<string | null>(null)
 
   // On start, the refresh cookie says whether the user is still logged in. StrictMode
   // runs this twice in development; refresh() shares one request between the two.
@@ -59,23 +59,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAccessToken(null)
         throw error
       }
-      setSignedOut(false)
+      setSignedOutTo(null)
       setSession('active')
     },
     [queryClient],
   )
 
-  const signOut = useCallback(async () => {
-    try {
-      await logout()
-    } catch {
-      // Log out here anyway. If the request never reached the backend, the cookie may
-      // still open the session on the next page load, and the user can log out again.
-    }
-    setSignedOut(true)
-    clearLocal()
-    announceLogout()
-  }, [clearLocal])
+  const signOut = useCallback(
+    async ({ to = '/login' }: { to?: string } = {}) => {
+      try {
+        await logout()
+      } catch {
+        // Log out here anyway. If the request never reached the backend, the cookie may
+        // still open the session on the next page load, and the user can log out again.
+      }
+      setSignedOutTo(to)
+      clearLocal()
+      announceLogout()
+    },
+    [clearLocal],
+  )
 
   const status: AuthStatus =
     session === 'checking' || (session === 'active' && me.isPending)
@@ -85,8 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         : 'anonymous'
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user: status === 'authenticated' ? (me.data ?? null) : null, signedOut, signIn, signOut }),
-    [status, me.data, signedOut, signIn, signOut],
+    () => ({ status, user: status === 'authenticated' ? (me.data ?? null) : null, signedOutTo, signIn, signOut }),
+    [status, me.data, signedOutTo, signIn, signOut],
   )
   return <AuthContext value={value}>{children}</AuthContext>
 }
