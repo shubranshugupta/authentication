@@ -18,7 +18,7 @@ describe('two-factor login step', () => {
     const view = renderStep('?next=%2Faccount%2Fsessions')
     await waitFor(async () => expect(await codeBox()).toHaveFocus())
     await view.user.keyboard(APP_CODE)
-    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })).toBeInTheDocument()
     expect(view.location()).toBe('/account/sessions')
   })
 
@@ -37,7 +37,7 @@ describe('two-factor login step', () => {
     // Upper case and spaces: the backend ignores both, so the form does too.
     await view.user.type(screen.getByLabelText('Recovery code'), ` ${code!.toUpperCase().replace('-', ' ')} `)
     await view.user.click(screen.getByRole('button', { name: 'Log in' }))
-    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })).toBeInTheDocument()
     expect(await screen.findByText(/You logged in with a recovery code/)).toBeInTheDocument()
     expect(db.totp.recoveryCodes).not.toContain(code)
   })
@@ -90,7 +90,7 @@ describe('two-factor login step', () => {
     await view.user.type(screen.getByLabelText('Password'), 'correct-horse-battery')
     await view.user.click(screen.getByRole('button', { name: 'Log in' }))
     await view.user.type(await codeBox(), APP_CODE)
-    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })).toBeInTheDocument()
     expect(view.location()).toBe('/account')
   })
 })

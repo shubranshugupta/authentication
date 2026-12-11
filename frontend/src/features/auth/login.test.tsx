@@ -19,7 +19,7 @@ describe('login', () => {
     addUser()
     const view = renderApp('/login?next=%2Faccount%2Fsessions')
     await logIn(view)
-    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })).toBeInTheDocument()
     expect(view.location()).toBe('/account/sessions')
   })
 
@@ -110,7 +110,7 @@ describe('session', () => {
     addUser()
     logInBrowser()
     renderApp('/account/sessions')
-    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })).toBeInTheDocument()
     expect(db.calls.refresh).toBe(1) // StrictMode ran the effect twice: one request
   })
 
@@ -123,7 +123,7 @@ describe('session', () => {
     addUser()
     logInBrowser()
     const view = renderApp('/account')
-    await view.user.click(await screen.findByRole('button', { name: 'Account menu for Jane Doe' }))
+    await view.user.click(await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' }))
     await view.user.click(await screen.findByRole('menuitem', { name: 'Log out' }))
     await waitFor(() => expect(view.location()).toBe('/login'))
     expect(db.calls.logout).toBe(1)
@@ -134,7 +134,7 @@ describe('session', () => {
     addUser()
     logInBrowser()
     const view = renderApp('/account/sessions')
-    await screen.findByRole('button', { name: 'Account menu for Jane Doe' })
+    await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })
 
     const otherTab = new BroadcastChannel('auth')
     act(() => otherTab.postMessage({ type: 'logout' }))
@@ -147,7 +147,7 @@ describe('session', () => {
     addUser()
     logInBrowser()
     const view = renderApp('/account')
-    await screen.findByRole('button', { name: 'Account menu for Jane Doe' })
+    await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })
 
     // Ended on another device: the access token stops working, and so does the cookie.
     db.cookieSession = null

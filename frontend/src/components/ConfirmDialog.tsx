@@ -1,5 +1,5 @@
 import { Loader2Icon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -38,9 +38,23 @@ export function ConfirmDialog({
   destructive = false,
   children,
 }: ConfirmDialogProps) {
+  // These dialogs are opened by state, not by a Radix Trigger, so Radix has no trigger to give
+  // focus back to on close and drops it on <body>. Return it to what had it when the dialog opened.
+  const returnFocusTo = useRef<HTMLElement | null>(null)
+
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onOpenAutoFocus={() => {
+          returnFocusTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        }}
+        onCloseAutoFocus={(event) => {
+          const target = returnFocusTo.current
+          if (!target?.isConnected) return // gone, like the row of a session that was just ended
+          event.preventDefault()
+          target.focus()
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

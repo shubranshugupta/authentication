@@ -20,15 +20,15 @@ export function UserMenu() {
   const { user, signOut } = useAuth()
   if (!user) return null
   const name = [user.firstName, user.lastName].filter(Boolean).join(' ')
+  // The button's name includes the initials it shows, so a speech user can say what they see.
+  const shown = initials(user.firstName, user.lastName)
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label={`Account menu for ${name}`}>
+        <Button variant="ghost" size="icon" className="rounded-full" aria-label={`Account menu for ${name}, ${shown}`}>
           <Avatar className="size-8">
-            <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
-              {initials(user.firstName, user.lastName)}
-            </AvatarFallback>
+            <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">{shown}</AvatarFallback>
           </Avatar>
         </Button>
       </DropdownMenuTrigger>
