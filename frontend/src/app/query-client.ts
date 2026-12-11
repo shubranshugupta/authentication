@@ -1,5 +1,7 @@
-import { QueryClient } from '@tanstack/react-query'
-import { ApiError } from '@/lib/api/errors'
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { ApiError, ErrorCode, isApiError } from '@/lib/api/errors'
+import { ME_QUERY_KEY } from '@/lib/auth/context'
 
 const MAX_RETRIES = 2
 
@@ -10,10 +12,20 @@ function shouldRetry(failureCount: number, error: unknown): boolean {
 }
 
 export function createQueryClient() {
-  return new QueryClient({
+  // 403 ACCESS_DENIED: the role changed since the app loaded it, e.g. another admin made
+  // this one a user. Reloading the profile updates the role, and RequireAdmin moves on.
+  const onError = (error: unknown) => {
+    if (!isApiError(error, ErrorCode.ACCESS_DENIED)) return
+    toast.error('You don’t have access to that any more.', { id: 'access-denied' })
+    void client.invalidateQueries({ queryKey: ME_QUERY_KEY })
+  }
+  const client: QueryClient = new QueryClient({
+    queryCache: new QueryCache({ onError }),
+    mutationCache: new MutationCache({ onError }),
     defaultOptions: {
       queries: { retry: shouldRetry, refetchOnWindowFocus: false, staleTime: 30_000 },
       mutations: { retry: false },
     },
   })
+  return client
 }
