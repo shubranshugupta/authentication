@@ -7,6 +7,7 @@ import { GoodbyePage } from '@/features/account/GoodbyePage'
 import { UndoEmailChangePage } from '@/features/account/UndoEmailChangePage'
 import { CheckEmailPage } from '@/features/auth/CheckEmailPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
+import { GoogleSignInPage } from '@/features/auth/GoogleSignInPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
@@ -32,6 +33,8 @@ export const routes: RouteObject[] = [
             children: [
               { path: 'login', element: <LoginPage /> },
               { path: 'login/2fa', element: <TwoFactorPage /> },
+              // Back from Google. A logged-in browser goes on to its account, leaving the code.
+              { path: 'login/google', element: <GoogleSignInPage /> },
               { path: 'register', element: <RegisterPage /> },
               { path: 'check-email', element: <CheckEmailPage /> },
             ],

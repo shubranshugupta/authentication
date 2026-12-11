@@ -1,8 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { CircleCheckIcon, CircleXIcon, Loader2Icon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Loader2Icon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AuthCard } from '@/components/layout/AuthCard'
+import { ResultCard } from '@/components/layout/ResultCard'
 import { Button } from '@/components/ui/button'
 import { confirmEmail } from '@/lib/api/auth'
 import { ErrorCode, describeError, isApiError } from '@/lib/api/errors'
@@ -39,41 +40,41 @@ export function VerifyEmailPage() {
 
   if (!token)
     return (
-      <Result
+      <ResultCard
         icon="error"
         title="This link is incomplete"
         text="Open the link in the email again. If it still doesn’t work, ask for a new one."
       >
         <NewLinkButton />
-      </Result>
+      </ResultCard>
     )
 
   if (isSuccess)
     return (
-      <Result icon="success" title="Your email is verified" text="Thanks! Your account is ready.">
+      <ResultCard icon="success" title="Your email is verified" text="Thanks! Your account is ready.">
         {next}
-      </Result>
+      </ResultCard>
     )
 
   if (isApiError(error, ErrorCode.INVALID_CODE))
     return (
-      <Result
+      <ResultCard
         icon="error"
         title="This link has expired or was already used"
         text="Links work once, for 24 hours. If you verified already, you can log in; otherwise, ask for a new link."
       >
         {next}
         <NewLinkButton variant="outline" />
-      </Result>
+      </ResultCard>
     )
 
   if (error)
     return (
-      <Result icon="error" title="We couldn’t verify your email" text={describeError(error)}>
+      <ResultCard icon="error" title="We couldn’t verify your email" text={describeError(error)}>
         <Button size="lg" className="w-full" onClick={() => mutate(token)}>
           Try again
         </Button>
-      </Result>
+      </ResultCard>
     )
 
   return (
@@ -82,32 +83,6 @@ export function VerifyEmailPage() {
         <Loader2Icon className="size-6 animate-spin text-muted-foreground" aria-hidden />
         <span className="sr-only">Verifying</span>
       </output>
-    </AuthCard>
-  )
-}
-
-function Result({
-  icon,
-  title,
-  text,
-  children,
-}: {
-  icon: 'success' | 'error'
-  title: string
-  text: string
-  children: ReactNode
-}) {
-  const Icon = icon === 'success' ? CircleCheckIcon : CircleXIcon
-  return (
-    <AuthCard title={title}>
-      <div className="flex flex-col items-center gap-4 text-center">
-        <Icon
-          className={icon === 'success' ? 'size-10 text-emerald-600 dark:text-emerald-400' : 'size-10 text-destructive'}
-          aria-hidden
-        />
-        <p className="text-sm text-muted-foreground">{text}</p>
-        <div className="flex w-full flex-col gap-2">{children}</div>
-      </div>
     </AuthCard>
   )
 }
