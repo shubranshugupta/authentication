@@ -23,11 +23,15 @@ export const db = {
   deletionCode: null as string | null,
   /** Two-factor authentication of the user with `twoFactor` on, or being set up. */
   totp: { pending: false, recoveryCodes: [] as string[] },
+  /** Whether GET /providers says Google sign-in is on. */
+  google: false,
+  /** Google codes from /login/google#code=..., each for one user; each works once. */
+  googleCodes: new Map<string, string>(),
   /** Set to make the 2FA login step answer TWO_FACTOR_LOGIN_EXPIRED. */
   challengeExpired: false,
   /** email → the reset code last sent to it. */
   resetCodes: new Map<string, string>(),
-  calls: { refresh: 0, confirm: 0, resend: 0, logout: 0, resetRequest: 0, resetConfirm: 0 },
+  calls: { refresh: 0, confirm: 0, resend: 0, logout: 0, resetRequest: 0, resetConfirm: 0, exchange: 0 },
 }
 
 let tokenCounter = 0
@@ -44,7 +48,9 @@ export function resetDb() {
   db.deletionCode = null
   db.totp = { pending: false, recoveryCodes: [] }
   db.challengeExpired = false
-  db.calls = { refresh: 0, confirm: 0, resend: 0, logout: 0, resetRequest: 0, resetConfirm: 0 }
+  db.google = false
+  db.googleCodes.clear()
+  db.calls = { refresh: 0, confirm: 0, resend: 0, logout: 0, resetRequest: 0, resetConfirm: 0, exchange: 0 }
 }
 
 export function addUser(overrides: Partial<FakeUser> = {}): FakeUser {
@@ -179,6 +185,20 @@ export const handlers = [
     if (!checkCode(code)) return problem(401, 'INVALID_CREDENTIALS')
     db.cookieSession = user.email
     return HttpResponse.json({ accessToken: issueToken(user.email) })
+  }),
+
+  http.get(`${API}/api/v1/auth/providers`, () => HttpResponse.json({ google: db.google })),
+
+  http.post(`${API}/api/v1/auth/oauth2/exchange`, async ({ request }) => {
+    db.calls.exchange++
+    const { code = '' } = (await request.json()) as Body
+    const email = db.googleCodes.get(code)
+    if (!email) return problem(400, 'INVALID_CODE')
+    db.googleCodes.delete(code)
+    const user = db.users.get(email)!
+    if (user.twoFactor) return HttpResponse.json({ secondFactorRequired: true, challenge: 'challenge-1' })
+    db.cookieSession = email
+    return HttpResponse.json({ accessToken: issueToken(email) })
   }),
 
   http.post(`${API}/api/v1/auth/logout`, () => {

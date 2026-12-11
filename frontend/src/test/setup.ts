@@ -49,6 +49,7 @@ afterEach(() => {
   resetDb()
   setAccessToken(null)
   localStorage.clear()
+  sessionStorage.clear()
   systemDark = false
   listeners.clear()
   document.documentElement.className = ''

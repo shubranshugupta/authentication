@@ -9,6 +9,7 @@ import { FormField } from '@/components/form/FormField'
 import { PasswordHint } from '@/components/form/PasswordHint'
 import { PasswordInput } from '@/components/form/PasswordInput'
 import { SubmitButton } from '@/components/form/SubmitButton'
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 import { AuthCard } from '@/components/layout/AuthCard'
 import { TextLink } from '@/components/layout/TextLink'
 import { FieldGroup } from '@/components/ui/field'
@@ -54,6 +55,7 @@ export function RegisterPage() {
         </p>
       }
     >
+      <GoogleSignInButton />
       <form noValidate onSubmit={form.handleSubmit((values) => submit.mutate(values))}>
         <FieldGroup>
           <FormAlert

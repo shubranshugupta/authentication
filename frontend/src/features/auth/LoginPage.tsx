@@ -8,6 +8,7 @@ import { FormAlert } from '@/components/form/FormAlert'
 import { FormField } from '@/components/form/FormField'
 import { PasswordInput } from '@/components/form/PasswordInput'
 import { SubmitButton } from '@/components/form/SubmitButton'
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 import { AuthCard } from '@/components/layout/AuthCard'
 import { TextLink } from '@/components/layout/TextLink'
 import { Button } from '@/components/ui/button'
@@ -63,6 +64,7 @@ export function LoginPage() {
         </p>
       }
     >
+      <GoogleSignInButton next={new URLSearchParams(location.search).get('next')} />
       <form noValidate onSubmit={form.handleSubmit((values) => submit.mutate(values))}>
         <FieldGroup>
           <FormAlert
