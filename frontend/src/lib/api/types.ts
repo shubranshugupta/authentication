@@ -1,0 +1,62 @@
+// The API's shapes, as the backend sends them (frontend.md, section 7). Dates are ISO-8601
+// strings in UTC.
+
+export type Role = 'USER' | 'ADMIN'
+
+/** Login, refresh, the 2FA step and the Google exchange. */
+export type AuthResponse = { accessToken?: string; secondFactorRequired?: boolean; challenge?: string }
+
+export type Me = { email: string; firstName: string; lastName: string | null; role: Role; hasPassword: boolean }
+
+export type SignInProviders = { google: boolean }
+
+export type Session = {
+  id: number
+  device: string | null
+  ip: string
+  createdAt: string
+  lastUsedAt: string
+  expiresAt: string
+  current: boolean
+}
+
+export type TwoFactorStatus = { enabled: boolean; recoveryCodesLeft: number }
+export type TotpSetup = { secret: string; otpauthUri: string }
+export type RecoveryCodes = { recoveryCodes: string[] }
+
+export type Message = { msg: string }
+
+export type AdminUser = {
+  id: number
+  email: string
+  firstName: string
+  lastName: string | null
+  role: Role
+  emailVerified: boolean
+  locked: boolean
+  twoFactorEnabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type AdminUserPage = {
+  users: AdminUser[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+/** Every error answer: a ProblemDetail with a stable `code`. */
+export type Problem = {
+  status: number
+  code: string
+  msg?: string
+  detail?: string
+  errors?: Record<string, string>
+  traceId?: string
+}
+
+// Request bodies.
+export type LoginRequest = { email: string; password: string }
+export type RegisterRequest = { firstName: string; lastName?: string; email: string; password: string }

@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, vi } from 'vitest'
+import { setAccessToken } from '@/lib/api/client'
+import { resetDb, server } from './backend'
+
+// The fake backend. A request it has no handler for fails the test.
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+afterAll(() => server.close())
 
 // jsdom has no matchMedia. Tests change the system theme with setSystemDark().
 let systemDark = false
@@ -37,6 +43,9 @@ Element.prototype.releasePointerCapture ??= () => {}
 
 afterEach(() => {
   cleanup()
+  server.resetHandlers()
+  resetDb()
+  setAccessToken(null)
   localStorage.clear()
   systemDark = false
   listeners.clear()
