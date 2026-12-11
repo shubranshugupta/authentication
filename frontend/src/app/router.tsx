@@ -10,7 +10,7 @@ import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
-import { TwoFactorPlaceholder } from '@/features/auth/TwoFactorPlaceholder'
+import { TwoFactorPage } from '@/features/auth/TwoFactorPage'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
 import { GuestOnly, RequireAuth } from '@/lib/auth/guards'
 import { NotFoundPage } from './NotFoundPage'
@@ -31,7 +31,7 @@ export const routes: RouteObject[] = [
             element: <GuestOnly />,
             children: [
               { path: 'login', element: <LoginPage /> },
-              { path: 'login/2fa', element: <TwoFactorPlaceholder /> },
+              { path: 'login/2fa', element: <TwoFactorPage /> },
               { path: 'register', element: <RegisterPage /> },
               { path: 'check-email', element: <CheckEmailPage /> },
             ],

@@ -94,7 +94,7 @@ describe('login', () => {
     await logIn(view)
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/login/2fa'))
     expect(view.location()).toBe('/login/2fa?next=%2Faccount')
-    expect(view.router.state.location.state).toEqual({ challenge: 'challenge-1' })
+    expect(view.router.state.location.state).toEqual({ challenge: 'challenge-1', email: 'jane@example.com' })
   })
 
   it('sends a logged-in user from /login to the account', async () => {
