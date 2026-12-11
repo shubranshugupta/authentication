@@ -15,6 +15,15 @@ updates:
           - "org.springframework.boot:*"
           - "org.springdoc:*"
 
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      # Minor and patch updates together, one pull request a week; each major version alone.
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

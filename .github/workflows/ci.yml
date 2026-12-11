@@ -21,7 +21,7 @@ jobs:
     name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # The backend lives in backend/; the frontend will get its own folder and job.
+    # The backend lives in backend/; the frontend has its own job below.
     defaults:
       run:
         working-directory: backend
@@ -45,6 +45,29 @@ jobs:
           name: test-reports
           path: backend/target/surefire-reports/
           retention-days: 7
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test -- --run
+      - run: npm run build
 
   docker:
     name: Docker image
