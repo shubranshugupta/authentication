@@ -40,6 +40,8 @@ vi.stubGlobal('ResizeObserver', ResizeObserverStub)
 Element.prototype.scrollIntoView ??= () => {}
 Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.releasePointerCapture ??= () => {}
+// input-otp uses it to place its caret.
+document.elementFromPoint ??= () => null
 
 afterEach(() => {
   cleanup()

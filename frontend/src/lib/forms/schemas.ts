@@ -31,6 +31,9 @@ export const currentPassword = z.string().min(1, 'Enter your password').max(256,
 export const firstName = z.string().trim().min(1, 'Enter your first name').max(100, 'At most 100 characters')
 export const lastName = z.string().trim().max(100, 'At most 100 characters')
 
+/** The 8-digit code of an email: password reset, email change, account deletion. */
+export const emailedCode = z.string().regex(/^\d{8}$/, 'Enter the 8 digits from the email')
+
 /** For the live hint under a new password. */
 export function passwordProblems(value: string) {
   return {

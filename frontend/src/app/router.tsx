@@ -4,8 +4,10 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { ComingSoon } from '@/components/layout/ComingSoon'
 import { CheckEmailPage } from '@/features/auth/CheckEmailPage'
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
 import { TwoFactorPlaceholder } from '@/features/auth/TwoFactorPlaceholder'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
 import { GuestOnly, RequireAuth } from '@/lib/auth/guards'
@@ -29,6 +31,8 @@ export const routes: RouteObject[] = [
               { path: 'login/2fa', element: <TwoFactorPlaceholder /> },
               { path: 'register', element: <RegisterPage /> },
               { path: 'check-email', element: <CheckEmailPage /> },
+              { path: 'forgot-password', element: <ForgotPasswordPage /> },
+              { path: 'reset-password', element: <ResetPasswordPage /> },
             ],
           },
           // Anyone: the link may be opened while logged in, or in another browser.

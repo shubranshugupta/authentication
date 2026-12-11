@@ -1,5 +1,12 @@
 import { api } from './client'
-import type { AuthResponse, LoginRequest, Message, RegisterRequest, SignInProviders } from './types'
+import type {
+  AuthResponse,
+  LoginRequest,
+  Message,
+  RegisterRequest,
+  ResetPasswordRequest,
+  SignInProviders,
+} from './types'
 
 const AUTH = '/api/v1/auth'
 const post = <T>(path: string, body?: Record<string, unknown>) => api<T>(`${AUTH}${path}`, { method: 'POST', body })
@@ -9,4 +16,6 @@ export const register = (body: RegisterRequest) => post<Message>('/register', bo
 export const logout = () => post<Message>('/logout')
 export const resendVerification = (email: string) => post<Message>('/email-verification', { email })
 export const confirmEmail = (token: string) => post<Message>('/email-verification/confirm', { token })
+export const requestPasswordReset = (email: string) => post<Message>('/password-reset', { email })
+export const resetPassword = (body: ResetPasswordRequest) => post<Message>('/password-reset/confirm', body)
 export const getProviders = () => api<SignInProviders>(`${AUTH}/providers`)
