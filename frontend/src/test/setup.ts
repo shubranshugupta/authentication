@@ -1,0 +1,45 @@
+import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
+import { afterEach, vi } from 'vitest'
+
+// jsdom has no matchMedia. Tests change the system theme with setSystemDark().
+let systemDark = false
+const listeners = new Set<(event: MediaQueryListEvent) => void>()
+
+export function setSystemDark(dark: boolean) {
+  systemDark = dark
+  for (const listener of listeners) listener({ matches: dark } as MediaQueryListEvent)
+}
+
+vi.stubGlobal('matchMedia', (query: string) => ({
+  get matches() {
+    return query.includes('dark') ? systemDark : false
+  },
+  media: query,
+  onchange: null,
+  addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
+  removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
+  addListener: () => {},
+  removeListener: () => {},
+  dispatchEvent: () => false,
+}))
+
+// Radix menus use these, and jsdom lacks them.
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal('ResizeObserver', ResizeObserverStub)
+Element.prototype.scrollIntoView ??= () => {}
+Element.prototype.hasPointerCapture ??= () => false
+Element.prototype.releasePointerCapture ??= () => {}
+
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+  systemDark = false
+  listeners.clear()
+  document.documentElement.className = ''
+  document.documentElement.removeAttribute('style')
+})

@@ -1,0 +1,5 @@
+# LF everywhere in the frontend, also in Windows checkouts (core.autocrlf would otherwise
+# give CRLF), so that Prettier's check passes the same on every machine.
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
