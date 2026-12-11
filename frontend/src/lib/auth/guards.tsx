@@ -3,13 +3,13 @@ import { FullPageLoader } from '@/components/layout/FullPageLoader'
 import { useAuth } from './context'
 import { loginPath, safeNext } from './redirect'
 
-/** Pages for logged-in users: others go to /login?next=<this page>, or to /login after logging out. */
+/** Pages for logged-in users: others go to /login?next=<this page>, or where signOut() said. */
 export function RequireAuth() {
-  const { status, signedOut } = useAuth()
+  const { status, signedOutTo } = useAuth()
   const location = useLocation()
   if (status === 'loading') return <FullPageLoader />
   if (status === 'anonymous')
-    return <Navigate to={signedOut ? '/login' : loginPath(location.pathname + location.search)} replace />
+    return <Navigate to={signedOutTo ?? loginPath(location.pathname + location.search)} replace />
   return <Outlet />
 }
 

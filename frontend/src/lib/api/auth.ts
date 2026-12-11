@@ -6,6 +6,7 @@ import type {
   RegisterRequest,
   ResetPasswordRequest,
   SignInProviders,
+  UndoEmailChangeRequest,
 } from './types'
 
 const AUTH = '/api/v1/auth'
@@ -18,4 +19,5 @@ export const resendVerification = (email: string) => post<Message>('/email-verif
 export const confirmEmail = (token: string) => post<Message>('/email-verification/confirm', { token })
 export const requestPasswordReset = (email: string) => post<Message>('/password-reset', { email })
 export const resetPassword = (body: ResetPasswordRequest) => post<Message>('/password-reset/confirm', body)
+export const undoEmailChange = (body: UndoEmailChangeRequest) => post<Message>('/email-change/undo', body)
 export const getProviders = () => api<SignInProviders>(`${AUTH}/providers`)

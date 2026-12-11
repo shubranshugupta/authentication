@@ -11,6 +11,8 @@ export const ErrorCode = {
   ACCOUNT_DISABLED: 'ACCOUNT_DISABLED',
   ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
   WRONG_PASSWORD: 'WRONG_PASSWORD',
+  EMAIL_CHANGE_REFUSED: 'EMAIL_CHANGE_REFUSED',
+  SESSION_NOT_FOUND: 'SESSION_NOT_FOUND',
   USER_ALREADY_EXISTS: 'USER_ALREADY_EXISTS',
   TOKEN_ALREADY_EXISTS: 'TOKEN_ALREADY_EXISTS',
   TOO_MANY_REQUESTS: 'TOO_MANY_REQUESTS',
@@ -24,6 +26,8 @@ export const ErrorCode = {
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  /** The longer explanation. Some codes carry the useful sentence here, e.g. EMAIL_CHANGE_REFUSED. */
+  readonly detail: string | null
   /** From `errors` on 400 INVALID_INPUT: field name → problem. */
   readonly fieldErrors: Record<string, string>
   /** From the Retry-After header on 429, in seconds. */
@@ -35,6 +39,7 @@ export class ApiError extends Error {
     status: number
     code: string
     message: string
+    detail?: string | null
     fieldErrors?: Record<string, string>
     retryAfter?: number | null
     traceId?: string | null
@@ -43,6 +48,7 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.status = init.status
     this.code = init.code
+    this.detail = init.detail ?? null
     this.fieldErrors = init.fieldErrors ?? {}
     this.retryAfter = init.retryAfter ?? null
     this.traceId = init.traceId ?? null
@@ -61,6 +67,7 @@ export class ApiError extends Error {
       status: res.status,
       code: typeof problem.code === 'string' ? problem.code : ErrorCode.UNKNOWN,
       message: problem.msg ?? problem.detail ?? `Request failed with status ${res.status}`,
+      detail: problem.detail,
       fieldErrors: problem.errors,
       retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
       traceId: problem.traceId,

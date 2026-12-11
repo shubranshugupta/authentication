@@ -34,6 +34,12 @@ export const lastName = z.string().trim().max(100, 'At most 100 characters')
 /** The 8-digit code of an email: password reset, email change, account deletion. */
 export const emailedCode = z.string().regex(/^\d{8}$/, 'Enter the 8 digits from the email')
 
+/** For a new password typed twice: .refine(...passwordsMatch) on the form's schema. */
+export const passwordsMatch: [
+  check: (v: { password: string; confirmPassword: string }) => boolean,
+  params: { path: string[]; message: string },
+] = [(v) => v.password === v.confirmPassword, { path: ['confirmPassword'], message: 'The passwords don’t match' }]
+
 /** For the live hint under a new password. */
 export function passwordProblems(value: string) {
   return {

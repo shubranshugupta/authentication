@@ -61,3 +61,9 @@ export type Problem = {
 export type LoginRequest = { email: string; password: string }
 export type RegisterRequest = { firstName: string; lastName?: string; email: string; password: string }
 export type ResetPasswordRequest = { email: string; otp: string; password: string }
+export type UndoEmailChangeRequest = { token: string; password: string }
+/** Both optional: only what's given changes. An empty lastName removes it. */
+export type UpdateProfileRequest = { firstName?: string; lastName?: string }
+export type ChangePasswordRequest = { currentPassword: string; newPassword: string }
+export type ChangeEmailRequest = { currentPassword: string; newEmail: string }
+export type DeleteAccountRequest = { otp: string; password: string }
