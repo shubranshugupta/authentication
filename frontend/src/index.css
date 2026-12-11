@@ -69,7 +69,8 @@
   --muted-foreground: oklch(0.52 0.016 285.938);
   --accent: oklch(0.967 0.001 286.375);
   --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* red-700, not shadcn's red-600: red text keeps 4.5:1 on the muted and tinted backgrounds too. */
+  --destructive: oklch(0.505 0.213 27.518);
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
   --ring: oklch(0.511 0.262 276.966);
@@ -167,5 +168,15 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* NavigationProgress: a segment sliding across the top of the page. */
+@keyframes navigation-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
   }
 }

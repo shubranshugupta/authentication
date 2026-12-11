@@ -54,7 +54,7 @@ describe('/login/google', () => {
     const code = googleCode()
     sessionStorage.setItem(NEXT_KEY, '/account/sessions')
     const view = renderApp(`/login/google#code=${code}`)
-    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })).toBeInTheDocument()
     expect(view.location()).toBe('/account/sessions')
     expect(view.router.state.location.hash).toBe('')
     expect(db.calls.exchange).toBe(1) // StrictMode runs the effect twice
@@ -63,7 +63,7 @@ describe('/login/google', () => {
 
   it('goes to the account without a saved page', async () => {
     const view = renderApp(`/login/google#code=${googleCode()}`)
-    await screen.findByRole('button', { name: 'Account menu for Jane Doe' })
+    await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })
     expect(view.location()).toBe('/account')
   })
 
@@ -75,7 +75,7 @@ describe('/login/google', () => {
     await waitFor(() => expect(view.location()).toBe('/login/2fa?next=%2Faccount%2Fsecurity'))
     expect(view.router.state.location.state).toEqual({ challenge: 'challenge-1' })
     await view.user.type(await screen.findByLabelText('Code from your app'), APP_CODE)
-    await screen.findByRole('button', { name: 'Account menu for Jane Doe' })
+    await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })
     expect(view.location()).toBe('/account/security')
   })
 
@@ -127,7 +127,7 @@ describe('/login/google', () => {
     logInBrowser()
     db.googleCodes.set('google-code', 'jane@example.com')
     const view = renderApp('/login/google#code=google-code')
-    await screen.findByRole('button', { name: 'Account menu for Jane Doe' })
+    await screen.findByRole('button', { name: 'Account menu for Jane Doe, JD' })
     expect(view.location()).toBe('/account')
     expect(db.calls.exchange).toBe(0)
   })

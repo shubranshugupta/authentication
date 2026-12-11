@@ -37,6 +37,17 @@ describe('sessions', () => {
     expect(view.location()).toBe('/login')
   })
 
+  it('gives focus back to the button that opened the dialog when it closes', async () => {
+    const view = await renderLoggedIn('/account/sessions')
+    const opener = await screen.findByRole('button', { name: 'Log out Safari on iPhone' })
+    opener.focus()
+    await view.user.keyboard('{Enter}')
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+    await view.user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(opener).toHaveFocus())
+  })
+
   it('logs out everywhere, this device included', async () => {
     const view = await renderLoggedIn('/account/sessions')
     await view.user.click(await screen.findByRole('button', { name: 'Log out everywhere' }))

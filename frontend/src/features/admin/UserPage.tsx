@@ -29,6 +29,7 @@ import { ErrorCode, isApiError, type ApiError } from '@/lib/api/errors'
 import type { AdminUser } from '@/lib/api/types'
 import { useAuth } from '@/lib/auth/context'
 import { formatDateTime } from '@/lib/format'
+import { useDocumentTitle } from '@/lib/use-document-title'
 import { currentPassword } from '@/lib/forms/schemas'
 import { fullName } from './full-name'
 import { RoleBadge, StatusBadges } from './UserBadges'
@@ -169,6 +170,7 @@ export function UserPage() {
 function UserDetails({ user }: { user: AdminUser }) {
   const { user: me } = useAuth()
   const isMe = me?.email === user.email
+  useDocumentTitle(fullName(user))
   const [open, setOpen] = useState<ActionName | null>(null)
 
   const available: ActionName[] = [

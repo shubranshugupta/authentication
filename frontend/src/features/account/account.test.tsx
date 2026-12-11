@@ -18,7 +18,7 @@ describe('profile', () => {
 
     expect(await screen.findByText('Profile saved.')).toBeInTheDocument()
     expect(db.users.get('jane@example.com')).toMatchObject({ firstName: 'Janet', lastName: null })
-    expect(await screen.findByRole('button', { name: 'Account menu for Janet' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Account menu for Janet, J' })).toBeInTheDocument()
   })
 })
 
