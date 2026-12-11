@@ -69,6 +69,80 @@ jobs:
       - run: npm test -- --run
       - run: npm run build
 
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # A listed email registers as an admin, so the tests can check the admin pages too.
+      AUTH_ADMIN_EMAILS: e2e-admin@example.com
+      E2E_ADMIN_EMAIL: e2e-admin@example.com
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Throwaway keys: nothing outlives this run. Compose checks them too, for its app service.
+      - name: Make the backend's keys
+        run: |
+          for name in JWT_SECRET_KEY:48 TOTP_ENCRYPTION_KEY:32; do
+            value="$(openssl rand -base64 "${name#*:}")"
+            echo "::add-mask::$value"
+            echo "${name%%:*}=$value" >> "$GITHUB_ENV"
+          done
+
+      # The backend's own defaults match docker-compose.yml: no env.properties needed.
+      - name: Start MySQL, Redis and Mailpit
+        working-directory: backend
+        run: docker compose up -d --wait mysql redis mailpit
+
+      - name: Build the backend
+        working-directory: backend
+        run: ./mvnw -B -DskipTests package
+
+      - name: Start the backend
+        working-directory: backend
+        run: |
+          nohup java -jar target/*.jar > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8081/actuator/health > /dev/null && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/backend.log"
+          exit 1
+
+      - name: Install the frontend and Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run the end-to-end tests
+        working-directory: frontend
+        run: npm run e2e
+
+      - name: Keep the report and the backend's log of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+            ${{ runner.temp }}/backend.log
+          retention-days: 7
+
   docker:
     name: Docker image
     needs: test
