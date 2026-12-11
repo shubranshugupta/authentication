@@ -18,6 +18,7 @@ import { ErrorCode } from '@/lib/api/errors'
 import { useAuth } from '@/lib/auth/context'
 import { applyFieldErrors } from '@/lib/forms/apply-errors'
 import { currentPassword, email } from '@/lib/forms/schemas'
+import type { TwoFactorLocationState } from './TwoFactorPage'
 
 const schema = z.object({ email, password: currentPassword })
 type Values = z.infer<typeof schema>
@@ -40,7 +41,10 @@ export function LoginPage() {
       const res = await login(values)
       if (res.secondFactorRequired && res.challenge) {
         // The challenge goes in router state, never in the URL. ?next= comes along.
-        await navigate({ pathname: '/login/2fa', search: location.search }, { state: { challenge: res.challenge } })
+        await navigate(
+          { pathname: '/login/2fa', search: location.search },
+          { state: { challenge: res.challenge, email: values.email } satisfies TwoFactorLocationState },
+        )
       } else if (res.accessToken) {
         await signIn(res.accessToken) // GuestOnly then moves on to ?next= or the account
       }

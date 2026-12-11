@@ -1,5 +1,5 @@
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
-import { Fragment } from 'react'
+import { Fragment, type Ref } from 'react'
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from '@/components/ui/input-otp'
 import type { ControlProps } from './FormField'
 
@@ -13,6 +13,8 @@ type CodeInputProps = Partial<ControlProps> & {
   onBlur?: () => void
   disabled?: boolean
   name?: string
+  /** The hidden input that takes the typing: lets a form focus it (setFocus). */
+  ref?: Ref<HTMLInputElement>
 }
 
 /**
@@ -20,12 +22,23 @@ type CodeInputProps = Partial<ControlProps> & {
  * "1234-5678" keeps only the digits. Stretches to the form's width, so 8 digits fit a
  * 360 px phone.
  */
-export function CodeInput({ length, value, onChange, onComplete, onBlur, disabled, name, ...control }: CodeInputProps) {
+export function CodeInput({
+  length,
+  value,
+  onChange,
+  onComplete,
+  onBlur,
+  disabled,
+  name,
+  ref,
+  ...control
+}: CodeInputProps) {
   const half = length / 2
   const invalid = control['aria-invalid']
   return (
     <InputOTP
       {...control}
+      ref={ref}
       name={name}
       maxLength={length}
       pattern={REGEXP_ONLY_DIGITS}

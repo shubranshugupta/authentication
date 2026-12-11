@@ -21,6 +21,10 @@ export const db = {
   /** Undo links: token → the old address. */
   undoTokens: new Map<string, { oldEmail: string; currentEmail: string }>(),
   deletionCode: null as string | null,
+  /** Two-factor authentication of the user with `twoFactor` on, or being set up. */
+  totp: { pending: false, recoveryCodes: [] as string[] },
+  /** Set to make the 2FA login step answer TWO_FACTOR_LOGIN_EXPIRED. */
+  challengeExpired: false,
   /** email → the reset code last sent to it. */
   resetCodes: new Map<string, string>(),
   calls: { refresh: 0, confirm: 0, resend: 0, logout: 0, resetRequest: 0, resetConfirm: 0 },
@@ -38,6 +42,8 @@ export function resetDb() {
   db.emailChange = null
   db.undoTokens.clear()
   db.deletionCode = null
+  db.totp = { pending: false, recoveryCodes: [] }
+  db.challengeExpired = false
   db.calls = { refresh: 0, confirm: 0, resend: 0, logout: 0, resetRequest: 0, resetConfirm: 0 }
 }
 
@@ -88,6 +94,27 @@ export function logInBrowser(email = 'jane@example.com') {
       expiresAt: iso(-29 * 86400e3),
     },
   ]
+}
+
+/** The app's code is always this one in the fake; each recovery code works once. */
+export const APP_CODE = '123456'
+export const RECOVERY_CODES = [...'abcdefghij'].map((letter) => `abcde-fghi${letter}`)
+
+/** Turns two-factor authentication on for a user, with fresh recovery codes. */
+export function enableTwoFactorFor(email = 'jane@example.com') {
+  db.users.get(email)!.twoFactor = true
+  db.totp = { pending: false, recoveryCodes: [...RECOVERY_CODES] }
+}
+
+const normalise = (code = '') => code.replace(/[\s-]/g, '').toLowerCase()
+
+/** An app code, or an unused recovery code (used up). */
+function checkCode(code: string | undefined, recoveryAllowed = true) {
+  if (normalise(code) === APP_CODE) return true
+  const index = recoveryAllowed ? db.totp.recoveryCodes.findIndex((c) => normalise(c) === normalise(code)) : -1
+  if (index < 0) return false
+  db.totp.recoveryCodes.splice(index, 1)
+  return true
 }
 
 /** The cookie and every access token stop working, as when this session ends. */
@@ -141,6 +168,15 @@ export const handlers = [
     if (user.locked) return problem(403, 'ACCOUNT_LOCKED')
     if (!user.verified) return problem(403, 'ACCOUNT_DISABLED')
     if (user.twoFactor) return HttpResponse.json({ secondFactorRequired: true, challenge: 'challenge-1' })
+    db.cookieSession = user.email
+    return HttpResponse.json({ accessToken: issueToken(user.email) })
+  }),
+
+  http.post(`${API}/api/v1/auth/login/2fa`, async ({ request }) => {
+    const { challenge, code } = (await request.json()) as Body
+    const user = [...db.users.values()].find((u) => u.twoFactor)
+    if (challenge !== 'challenge-1' || !user || db.challengeExpired) return problem(401, 'TWO_FACTOR_LOGIN_EXPIRED')
+    if (!checkCode(code)) return problem(401, 'INVALID_CREDENTIALS')
     db.cookieSession = user.email
     return HttpResponse.json({ accessToken: issueToken(user.email) })
   }),
@@ -300,5 +336,61 @@ export const handlers = [
     return HttpResponse.json({ msg: 'Logged out of all devices.' })
   }),
 ]
+
+handlers.push(
+  http.get(`${API}/api/v1/users/me/2fa`, ({ request }) => {
+    const auth = authUser(request)
+    if (!auth) return unauthorized()
+    const enabled = auth.user.twoFactor
+    return HttpResponse.json({ enabled, recoveryCodesLeft: enabled ? db.totp.recoveryCodes.length : 0 })
+  }),
+
+  http.post(`${API}/api/v1/users/me/2fa/setup`, async ({ request }) => {
+    const auth = authUser(request)
+    if (!auth) return unauthorized()
+    const { currentPassword } = (await request.json()) as Body
+    if (currentPassword !== auth.user.password) return problem(403, 'WRONG_PASSWORD')
+    if (auth.user.twoFactor) return problem(409, 'TWO_FACTOR_ALREADY_ENABLED')
+    db.totp.pending = true
+    const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'
+    return HttpResponse.json({
+      secret,
+      otpauthUri: `otpauth://totp/AuthCore:${encodeURIComponent(auth.user.email)}?secret=${secret}&issuer=AuthCore`,
+    })
+  }),
+
+  http.post(`${API}/api/v1/users/me/2fa/enable`, async ({ request }) => {
+    const auth = authUser(request)
+    if (!auth) return unauthorized()
+    const { code } = (await request.json()) as Body
+    if (!db.totp.pending || auth.user.twoFactor) return problem(409, 'TWO_FACTOR_NOT_SET_UP')
+    if (!checkCode(code, false)) return problem(400, 'INVALID_CODE')
+    enableTwoFactorFor(auth.user.email)
+    return HttpResponse.json({ recoveryCodes: db.totp.recoveryCodes })
+  }),
+
+  http.post(`${API}/api/v1/users/me/2fa/disable`, async ({ request }) => {
+    const auth = authUser(request)
+    if (!auth) return unauthorized()
+    const { currentPassword, code } = (await request.json()) as Body
+    if (currentPassword !== auth.user.password) return problem(403, 'WRONG_PASSWORD')
+    if (!auth.user.twoFactor) return problem(409, 'TWO_FACTOR_NOT_ENABLED')
+    if (!checkCode(code)) return problem(400, 'INVALID_CODE')
+    auth.user.twoFactor = false
+    db.totp = { pending: false, recoveryCodes: [] }
+    return HttpResponse.json({ msg: 'Two-factor authentication is off.' })
+  }),
+
+  http.post(`${API}/api/v1/users/me/2fa/recovery-codes`, async ({ request }) => {
+    const auth = authUser(request)
+    if (!auth) return unauthorized()
+    const { currentPassword, code } = (await request.json()) as Body
+    if (currentPassword !== auth.user.password) return problem(403, 'WRONG_PASSWORD')
+    if (!auth.user.twoFactor) return problem(409, 'TWO_FACTOR_NOT_ENABLED')
+    if (!checkCode(code)) return problem(400, 'INVALID_CODE')
+    db.totp.recoveryCodes = RECOVERY_CODES.map((c) => c.replace('abcd', 'wxyz'))
+    return HttpResponse.json({ recoveryCodes: db.totp.recoveryCodes })
+  }),
+)
 
 export const server = setupServer(...handlers)
