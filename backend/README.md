@@ -11,7 +11,7 @@ It covers:
 - **Protection:** rate limits, security emails to the account owner, an audit log.
 - **Admin tools:** listing users, locking and unlocking accounts, changing roles.
 
-This folder is the backend: an API only. The web frontend that uses it will live next to it, in `../frontend`.
+This folder is the backend: an API only. The web app that uses it is next to it, in [`../frontend`](../frontend/README.md); any other app can use the API the same way.
 
 ## Contents
 
@@ -111,7 +111,7 @@ curl -X POST http://localhost:8080/api/v1/auth/register -H "Content-Type: applic
   -d '{"firstName": "Jane", "email": "jane@example.com", "password": "correct-horse-battery"}'
 ```
 
-The verification email lands in Mailpit (http://localhost:8025). Its link points to the web app (`http://localhost:3000/verify-email?token=...`), which doesn't exist yet. Copy the `token` from the link instead and confirm it yourself:
+The verification email lands in Mailpit (http://localhost:8025). Its link opens the web app (`http://localhost:3000/verify-email?token=...`). If the [web app](../frontend/README.md) is running, click it and log in there. To stay with `curl`, copy the `token` from the link and confirm it yourself:
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/auth/email-verification/confirm \
