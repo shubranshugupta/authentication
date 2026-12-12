@@ -1,0 +1,43 @@
+# The web app's server. nginx's image turns this template into /etc/nginx/conf.d/default.conf
+# when the container starts, filling in ${API_URL} from the environment.
+# __THEME_SCRIPT_HASH__ is filled in when the image is built (see the Dockerfile).
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+
+    gzip on;
+    gzip_types text/css application/javascript image/svg+xml application/json;
+
+    # The settings the app reads before it starts: the API's address, from API_URL.
+    location = /config.js {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-store" always;
+        default_type application/javascript;
+        return 200 'window.AUTHCORE_CONFIG = { apiUrl: "${API_URL}" }\n';
+    }
+
+    # Built files have a hash in their names, so they can be kept for good.
+    location /assets/ {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # For load balancers and orchestrators.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 'ok\n';
+    }
+
+    # Every other path is a page of the app: /verify-email, /account/sessions and so on.
+    # index.html is checked on every visit, so a new version shows up at once.
+    location / {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}

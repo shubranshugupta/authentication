@@ -92,6 +92,7 @@ docker compose --env-file env.properties up -d
 - MySQL is on port **3307**, so it doesn't clash with a MySQL already installed on your machine. Redis is on 6379.
 - [Mailpit](https://mailpit.axllent.org) catches every email the app sends. Its inbox is at **http://localhost:8025**.
 - All three listen on `127.0.0.1` only.
+- The compose file, `docker-compose.yml`, is at the repository's root, since it can run the web app too. Docker Compose finds it from this folder.
 
 **4. Run the app**
 
@@ -438,11 +439,13 @@ docker build -t authcore .
 
 The image runs the `prod` profile as a non-root user, so it needs every **required** setting from [Configuration](#configuration). The API listens on 8080, and health checks and metrics on 8081.
 
-To try the image locally next to MySQL, Redis and Mailpit, run this. Stop the app in your IDE first, since it uses the same ports.
+To try the image locally next to MySQL, Redis and Mailpit, run this. It also builds and starts the web app's image, at http://localhost:3000. Stop the app in your IDE and `npm run dev` first, since they use the same ports.
 
 ```bash
 docker compose --env-file env.properties --profile app up -d --build
 ```
+
+The web app's image is described in the [frontend README](../frontend/README.md#docker-image).
 
 ### Checklist
 

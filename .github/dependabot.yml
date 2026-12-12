@@ -38,3 +38,12 @@ updates:
       # move to the next one on purpose, with pom.xml and CI, not through a bot PR.
       - dependency-name: "eclipse-temurin"
         update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directory: /frontend
+    schedule:
+      interval: weekly
+    ignore:
+      # Node only builds the app; its major version follows frontend/.nvmrc, changed on purpose.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]

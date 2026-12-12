@@ -102,9 +102,9 @@ jobs:
             echo "${name%%:*}=$value" >> "$GITHUB_ENV"
           done
 
-      # The backend's own defaults match docker-compose.yml: no env.properties needed.
+      # The backend's own defaults match docker-compose.yml, at the repository's root: no
+      # env.properties needed.
       - name: Start MySQL, Redis and Mailpit
-        working-directory: backend
         run: docker compose up -d --wait mysql redis mailpit
 
       - name: Build the backend
@@ -162,3 +162,24 @@ jobs:
           tags: authcore:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  docker-web:
+    name: Docker image (web app)
+    needs: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Only built, not pushed anywhere: it checks that the Dockerfile works. Its own cache
+      # scope, so it doesn't push the backend image's cache out.
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          push: false
+          tags: authcore-web:ci
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
