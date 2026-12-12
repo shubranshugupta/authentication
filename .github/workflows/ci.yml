@@ -102,9 +102,9 @@ jobs:
             echo "${name%%:*}=$value" >> "$GITHUB_ENV"
           done
 
-      # The backend's own defaults match docker-compose.yml: no env.properties needed.
+      # The backend's own defaults match docker-compose.yml, at the repository's root: no
+      # env.properties needed.
       - name: Start MySQL, Redis and Mailpit
-        working-directory: backend
         run: docker compose up -d --wait mysql redis mailpit
 
       - name: Build the backend

@@ -1,19 +1,21 @@
 # The project's name, not the folder's: the containers and the MySQL volume keep the names
-# they had before the backend moved into backend/ (authentication-mysql-1, and so on).
+# they've always had (authentication-mysql-1, and so on), wherever this file is run from.
 name: authentication
 
-# Local development services: MySQL, Redis and Mailpit.
-#
-# Start them with the same settings the app reads:
-#   docker compose --env-file env.properties up -d
-# Without --env-file, the defaults below are used; they match application-dev.yml.
+# The whole system for local use. By default, the services the backend needs: MySQL, Redis
+# and Mailpit. Start them with the same settings the backend reads:
+#   docker compose --env-file backend/env.properties up -d
+# Without --env-file, the defaults below are used; they match backend/src/main/resources/
+# application-dev.yml. Docker Compose also finds this file from backend/ or frontend/, where
+# --env-file env.properties (from backend/) works the same.
 #
 # MySQL is published on 3307 by default, so it doesn't clash with a MySQL server
 # already installed on 3306. Ports are bound to 127.0.0.1 only.
 #
-# The app itself can run here too, built from the Dockerfile (stop the one in your IDE
-# first, it uses the same ports):
-#   docker compose --env-file env.properties --profile app up -d --build
+# The API and the web app can run here too, each built from its Dockerfile (stop the ones
+# you run by hand first, they use the same ports):
+#   docker compose --env-file backend/env.properties --profile app up -d --build
+# The web app is then at http://localhost:3000 and the API at http://localhost:8080.
 services:
   mysql:
     image: mysql:8.4
@@ -55,7 +57,7 @@ services:
 
   # The app from the Dockerfile; only with --profile app (see above).
   app:
-    build: .
+    build: ./backend
     profiles: ["app"]
     depends_on:
       mysql:
@@ -83,6 +85,18 @@ services:
     ports:
       - "127.0.0.1:8080:8080"   # the API
       - "127.0.0.1:8081:8081"   # health checks and metrics
+
+  # The web app, from frontend/Dockerfile. API_URL is the API's address as the browser
+  # sees it: the port published above, not the app service's name.
+  web:
+    build: ./frontend
+    profiles: ["app"]
+    depends_on:
+      - app
+    environment:
+      API_URL: http://localhost:8080
+    ports:
+      - "127.0.0.1:3000:8080"
 
 volumes:
   mysql-data:

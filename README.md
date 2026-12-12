@@ -111,7 +111,8 @@ The people in the screenshots are made up.
 - JSON logs with a trace ID per request.
 - OpenAPI documentation with Swagger UI.
 - Flyway database migrations.
-- A Docker image, CI on every pull request, CodeQL scanning and Dependabot updates.
+- A Docker image for each part: the API, and the web app served by nginx with strict security headers.
+- CI on every pull request, CodeQL scanning and Dependabot updates.
 
 ## How it works
 
@@ -146,7 +147,7 @@ The [backend README](backend/README.md#how-it-works) explains each part in detai
 | UI | Thymeleaf for the emails | Tailwind CSS 4, shadcn/ui (Radix) |
 | Security | jjwt, Argon2id (Bouncy Castle), TOTP | Access token in memory only |
 | Tests | JUnit, Testcontainers | Vitest, Testing Library, MSW, Playwright, axe |
-| Build | Maven, Docker | Vite |
+| Build | Maven, Docker | Vite, Docker with nginx |
 
 ## Quick start
 
@@ -177,6 +178,23 @@ npm run dev
 
 To make yourself an admin, add your email to `AUTH_ADMIN_EMAILS` in `backend/env.properties` and restart the backend.
 
+### Or run everything in Docker
+
+Each part has its own image: `backend/Dockerfile` for the API and `frontend/Dockerfile` for the web app. To build both and run them with MySQL, Redis and Mailpit:
+
+```bash
+cd authentication
+cp backend/env.properties.example backend/env.properties   # then fill in JWT_SECRET_KEY and TOTP_ENCRYPTION_KEY
+docker compose --env-file backend/env.properties --profile app up -d --build
+```
+
+The web app is at http://localhost:3000, the API at http://localhost:8080 and Mailpit at http://localhost:8025.
+
+| Image | Build | Serves | Main settings |
+|---|---|---|---|
+| API | `docker build -t authcore backend` | Port 8080, health and metrics on 8081 | Database, Redis, mail and the two keys: see the [backend README](backend/README.md#configuration) |
+| Web app | `docker build -t authcore-web frontend` | Port 8080, with nginx | `API_URL`, the API's public address: see the [frontend README](frontend/README.md#docker-image) |
+
 ## Tests
 
 | What | Where | Command |
@@ -194,12 +212,14 @@ authentication/
 ├── backend/                 The REST API
 │   ├── src/main/java/       One package per area: auth, user, session, token, mfa, social, ratelimit, audit, ...
 │   ├── src/main/resources/  Configuration, Flyway migrations, email templates
-│   ├── docker-compose.yml   MySQL, Redis and Mailpit for development
 │   └── Dockerfile
 ├── frontend/                The web app
 │   ├── src/features/        The pages: auth, account, sessions, admin
 │   ├── src/lib/             API client, auth state, form rules
-│   └── e2e/                 Playwright tests
+│   ├── e2e/                 Playwright tests
+│   ├── docker/              nginx config for the image
+│   └── Dockerfile
+├── docker-compose.yml       MySQL, Redis and Mailpit; with --profile app, both images too
 ├── docs/images/             The screenshots in this README
 └── .github/                 CI, CodeQL and Dependabot
 ```
