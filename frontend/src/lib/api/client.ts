@@ -1,9 +1,17 @@
 import { ApiError } from './errors'
 import type { AuthResponse } from './types'
 
-/** The backend's address. Exported for the one page navigation to it: Google sign-in. */
-export const API = import.meta.env.VITE_API_URL
-if (!API) throw new Error('VITE_API_URL is not set: copy frontend/.env.example to frontend/.env.local')
+/**
+ * The backend's address. Exported for the one page navigation to it: Google sign-in.
+ * The Docker image sets it when the container starts, through /config.js, so one image works
+ * with any API; development and tests use VITE_API_URL from the build.
+ */
+export const API = window.AUTHCORE_CONFIG?.apiUrl || import.meta.env.VITE_API_URL
+if (!API) {
+  throw new Error(
+    'The API address is not set: copy frontend/.env.example to frontend/.env.local, or give the container API_URL',
+  )
+}
 
 // The access token lives in memory only: never in localStorage or sessionStorage, where
 // an XSS bug could read it. The refresh token is an HttpOnly cookie JavaScript can't see.
