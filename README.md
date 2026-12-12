@@ -112,6 +112,7 @@ The people in the screenshots are made up.
 - OpenAPI documentation with Swagger UI.
 - Flyway database migrations.
 - A Docker image for each part: the API, and the web app served by nginx with strict security headers.
+- Releases published to Docker Hub for amd64 and arm64 when a version is tagged.
 - CI on every pull request, CodeQL scanning and Dependabot updates.
 
 ## How it works
@@ -195,6 +196,37 @@ The web app is at http://localhost:3000, the API at http://localhost:8080 and Ma
 | API | `docker build -t authcore backend` | Port 8080, health and metrics on 8081 | Database, Redis, mail and the two keys: see the [backend README](backend/README.md#configuration) |
 | Web app | `docker build -t authcore-web frontend` | Port 8080, with nginx | `API_URL`, the API's public address: see the [frontend README](frontend/README.md#docker-image) |
 
+### Published images
+
+Each release is published to Docker Hub as one repository, `<DOCKERHUB_USERNAME>/authcore`, with the part in the tag. Both are built for `linux/amd64` and `linux/arm64`:
+
+| Tag | Image |
+|---|---|
+| `api-1.2.0`, `api-1.2`, `api-latest` | The API |
+| `web-1.2.0`, `web-1.2`, `web-latest` | The web app |
+
+```bash
+docker pull <DOCKERHUB_USERNAME>/authcore:api-latest
+docker pull <DOCKERHUB_USERNAME>/authcore:web-latest
+```
+
+To publish a release, tag a commit on `main` whose CI passed, and push the tag. The [Release workflow](.github/workflows/release.yml) builds both images and pushes them:
+
+```bash
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+A pre-release such as `v1.3.0-rc.1` gets only its own tags (`api-1.3.0-rc.1`, `web-1.3.0-rc.1`) and moves neither `1.3` nor `latest`.
+
+Setup, once, in the GitHub repository's **Settings → Secrets and variables → Actions**:
+
+1. On Docker Hub, create a personal access token with **Read & Write** access (Account settings → Personal access tokens).
+2. Add a **variable** `DOCKERHUB_USERNAME`: your Docker Hub username or organization.
+3. Add a **secret** `DOCKERHUB_TOKEN`: the token.
+
+The first release creates the `authcore` repository on Docker Hub if it doesn't exist yet. It is public unless your account makes new repositories private.
+
 ## Tests
 
 | What | Where | Command |
@@ -221,7 +253,7 @@ authentication/
 │   └── Dockerfile
 ├── docker-compose.yml       MySQL, Redis and Mailpit; with --profile app, both images too
 ├── docs/images/             The screenshots in this README
-└── .github/                 CI, CodeQL and Dependabot
+└── .github/                 CI, releases to Docker Hub, CodeQL and Dependabot
 ```
 
 ## Documentation
