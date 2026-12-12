@@ -1,0 +1,14 @@
+# Only what the Dockerfile copies. Above all, never send .env files, node_modules or test
+# output into an image.
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig.json
+!tsconfig.app.json
+!tsconfig.node.json
+!tsconfig.e2e.json
+!public/
+!src/
+!docker/
