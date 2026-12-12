@@ -9,7 +9,7 @@ import { resetDb, server } from './backend'
 configure({ asyncUtilTimeout: 3000 })
 
 // The fake backend. A request it has no handler for fails the test.
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 
 // jsdom has no matchMedia. Tests change the system theme with setSystemDark().
