@@ -1,20 +1,158 @@
 # AuthCore
 
 [![CI](https://github.com/shubranshugupta/authentication/actions/workflows/ci.yml/badge.svg)](https://github.com/shubranshugupta/authentication/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/shubranshugupta/authentication/actions/workflows/codeql.yml/badge.svg)](https://github.com/shubranshugupta/authentication/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6db33f)
+![React 19](https://img.shields.io/badge/React-19-61dafb)
 
-AuthCore is a stand-alone authentication service: sign-up with email verification, login with JWTs and refresh cookies, sessions per device, two-factor authentication, sign-in with Google, password reset, email change, rate limits, security emails and an admin API. It comes with a web app that covers all of it, admin pages included.
+**AuthCore is a complete, self-hosted authentication system: a REST API and the web app that uses it.** Sign-up with email verification, login with short-lived JWTs and refresh cookies, a session per device, two-factor authentication, sign-in with Google, password reset, email change, rate limits, security emails and admin tools: the parts every app needs and few want to write again.
 
-| Folder | What's in it |
-|---|---|
-| [`backend/`](backend/) | The REST API: Spring Boot 4, Java 21, MySQL, Redis. [Its README](backend/README.md) covers setup, configuration and the whole API. |
-| [`frontend/`](frontend/) | The web app: React 19, TypeScript, Vite, Tailwind CSS and shadcn/ui. [Its README](frontend/README.md) covers its pages, scripts and tests. |
+![The AuthCore admin pages on a laptop, and the sessions page on a phone in dark mode](docs/images/hero.png)
+
+## Contents
+
+- [Why AuthCore](#why-authcore)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Tech stack](#tech-stack)
+- [Quick start](#quick-start)
+- [Tests](#tests)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [License](#license)
+
+## Why AuthCore
+
+Authentication looks simple until you build it: tokens that can be revoked, refresh tokens that can be stolen, codes that can be guessed, emails that reveal who has an account, and an admin who locks someone out by accident. AuthCore handles those cases, in two parts that run on their own:
+
+- **[`backend/`](backend/)**: the API. Spring Boot 4 and Java 21, with MySQL for data and Redis for rate limits. Any app can use it: a web app, a mobile app or another service.
+- **[`frontend/`](frontend/)**: the web app. React 19 and TypeScript, with a page for everything the API does, from the first sign-up to the admin pages. It works on phones, in light and dark mode, and from the keyboard alone.
+
+Both are tested on their own and together: unit tests on each side, integration tests against real MySQL and Redis, and end-to-end tests that drive a real browser through the web app against the real API.
+
+## Screenshots
+
+**Light and dark mode.** The app follows the system's theme, or the one you choose.
+
+![The login page, half in light mode and half in dark mode](docs/images/themes.png)
+
+**On a phone.** Every page fits a 360-pixel screen.
+
+![Four phone screens: login, security, sessions and the admin user list](docs/images/phones.png)
+
+**Two-factor authentication.** Scan the QR code with an authenticator app, type its code, and save the recovery codes.
+
+![Setting up two-factor authentication: the QR code step, and the recovery codes after it](docs/images/two-factor.png)
+
+**Sessions.** Every device you're logged in on, with its browser, IP address and last activity. Log out of any of them, or all.
+
+![The sessions page, listing Chrome on Windows, Firefox on Linux and Safari on iPhone](docs/images/sessions.png)
+
+**Admin.** All users at a glance, and per user: lock or unlock, log out everywhere, change the role, turn off two-factor authentication. Every action asks for the admin's own password.
+
+![The admin user list, and one user's page with its actions](docs/images/admin.png)
+
+The people in the screenshots are made up.
+
+## Features
+
+### Accounts
+
+- Registration with an emailed verification link.
+- Password reset, email change and account deletion, each confirmed with an emailed 8-digit code.
+- An email change sends an undo link to the old address, which works for 7 days.
+- Emailed codes and links are stored only as hashes. Each one works once, expires, and stops working after 5 wrong guesses.
+
+### Logins and sessions
+
+- Access tokens (JWT) last 15 minutes and stop working at once after a logout, a password change or an admin lock.
+- Refresh tokens live in an HttpOnly cookie and work once each. If a used one shows up again, someone has a copy, so all of the account's sessions end.
+- One session per device. Users see where they're logged in and can log out of any device, or all of them.
+- The web app keeps the access token in memory only, never in storage. A reload keeps you logged in, and logging out in one tab logs out every tab.
+
+### Two-factor authentication
+
+- Codes from any authenticator app (TOTP) at every login, set up with a QR code.
+- Ten recovery codes, each working once, for a lost phone. Users can get a new set at any time.
+- The secrets are encrypted in the database.
+
+### Sign in with Google
+
+- OpenID Connect with PKCE. On the first sign-in, a Google account joins the account with the same verified email, or creates a new one; after that, it's matched by Google's user ID.
+- The owner is emailed when Google is linked to their account.
+- Optional: off until you set a Google client ID and secret.
+
+### Protection
+
+- Passwords hashed with Argon2id, using OWASP's settings. Older bcrypt hashes still work and are upgraded at the next login.
+- Rate limits on wrong passwords, code guesses, registrations and emails.
+- Security emails to the owner: a login from a new device, a password or email change, two-factor authentication turned on or off, a recovery code used.
+- Logins, password resets and verification emails answer the same way whether an email is registered or not, so they don't reveal who has an account.
+- An audit log of security events.
+
+### Admin
+
+- A user list with roles and status: admin, two-factor on, locked, unverified.
+- Lock and unlock accounts, log a user out everywhere, change roles, turn off two-factor authentication.
+- Every action needs the admin's password, so a stolen token isn't enough. Admins can't lock or demote themselves, and admins listed in configuration can't be demoted.
+
+### Web app
+
+- A page for every feature, with clear messages for every error the API can return.
+- Light and dark mode, and layouts for phone, tablet and desktop.
+- Accessible: built to WCAG 2.1 AA, with a Lighthouse accessibility score of 100 on every public page in both themes, a "Skip to content" link, visible focus and full keyboard support.
+
+### Operations
+
+- Health checks and Prometheus metrics on a separate port.
+- JSON logs with a trace ID per request.
+- OpenAPI documentation with Swagger UI.
+- Flyway database migrations.
+- A Docker image, CI on every pull request, CodeQL scanning and Dependabot updates.
+
+## How it works
+
+```mermaid
+flowchart LR
+    user([User]) --> web["Web app<br/>React · port 3000"]
+    web -- "JSON over HTTPS<br/>access token in memory<br/>refresh token in an HttpOnly cookie" --> api["REST API<br/>Spring Boot · port 8080"]
+    api --> mysql[("MySQL<br/>users, sessions,<br/>codes, audit log")]
+    api --> redis[("Redis<br/>rate limits")]
+    api --> smtp["SMTP<br/>verification codes,<br/>security emails"]
+    api -.-> google["Google<br/>optional sign-in"]
+```
+
+A login, step by step:
+
+1. The web app sends the email and password. If two-factor authentication is on, the API asks for a code first.
+2. The API answers with an **access token**, a JWT valid for 15 minutes, and sets a **refresh token** in an HttpOnly cookie that scripts can't read.
+3. The web app keeps the access token in memory and sends it with every request.
+4. When the access token expires, or the page reloads, the web app trades the refresh token for a new pair. Each refresh token works once.
+5. Logging out, changing the password or an admin lock ends the session in the database, and its tokens stop working at once.
+
+The [backend README](backend/README.md#how-it-works) explains each part in detail.
+
+## Tech stack
+
+| | Backend | Web app |
+|---|---|---|
+| Language | Java 21 | TypeScript (strict) |
+| Framework | Spring Boot 4.2: Spring Security, Spring Data JPA, Actuator | React 19, React Router |
+| Data | MySQL 8.4 with Flyway, Redis 7.4 | TanStack Query |
+| Forms and validation | Jakarta Bean Validation | React Hook Form, Zod |
+| UI | Thymeleaf for the emails | Tailwind CSS 4, shadcn/ui (Radix) |
+| Security | jjwt, Argon2id (Bouncy Castle), TOTP | Access token in memory only |
+| Tests | JUnit, Testcontainers | Vitest, Testing Library, MSW, Playwright, axe |
+| Build | Maven, Docker | Vite |
 
 ## Quick start
 
-You need Java 21, Node 24 and Docker.
+You need **Java 21**, **Node 24** and **Docker**.
 
-Start the backend:
+**1. Start the backend**
 
 ```bash
 git clone https://github.com/shubranshugupta/authentication.git
@@ -24,9 +162,9 @@ docker compose --env-file env.properties up -d
 ./mvnw spring-boot:run
 ```
 
-The API runs at http://localhost:8080, with interactive docs at http://localhost:8080/swagger-ui.html. See the [backend README](backend/README.md#quick-start) for each step and your first requests.
+`docker compose` starts MySQL, Redis and [Mailpit](https://mailpit.axllent.org), which catches every email the app sends. The API runs at http://localhost:8080, with interactive docs at http://localhost:8080/swagger-ui.html. The [backend README](backend/README.md#quick-start) explains each step, including how to generate the two keys.
 
-Then, in a second terminal, start the web app:
+**2. Start the web app**, in a second terminal:
 
 ```bash
 cd authentication/frontend
@@ -35,17 +173,42 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and create an account. The verification email, like every email in development, lands in Mailpit at http://localhost:8025.
+**3. Try it.** Open http://localhost:3000 and create an account. The verification email, like every email in development, lands in Mailpit at http://localhost:8025.
+
+To make yourself an admin, add your email to `AUTH_ADMIN_EMAILS` in `backend/env.properties` and restart the backend.
 
 ## Tests
 
 | What | Where | Command |
 |---|---|---|
-| Backend unit and integration tests | `backend/` | `./mvnw verify` |
+| Backend unit and integration tests, against real MySQL and Redis | `backend/` | `./mvnw verify` |
 | Web app unit tests, against a fake backend | `frontend/` | `npm test -- --run` |
-| End-to-end tests, the web app against the real backend | `frontend/` | `npm run e2e` |
+| End-to-end tests: the web app in Chromium against the real backend | `frontend/` | `npm run e2e` |
 
 CI runs all three on every pull request and every push to `main`. The end-to-end tests need the backend and its Docker services running: see the [frontend README](frontend/README.md#end-to-end-tests).
+
+## Project structure
+
+```
+authentication/
+├── backend/                 The REST API
+│   ├── src/main/java/       One package per area: auth, user, session, token, mfa, social, ratelimit, audit, ...
+│   ├── src/main/resources/  Configuration, Flyway migrations, email templates
+│   ├── docker-compose.yml   MySQL, Redis and Mailpit for development
+│   └── Dockerfile
+├── frontend/                The web app
+│   ├── src/features/        The pages: auth, account, sessions, admin
+│   ├── src/lib/             API client, auth state, form rules
+│   └── e2e/                 Playwright tests
+├── docs/images/             The screenshots in this README
+└── .github/                 CI, CodeQL and Dependabot
+```
+
+## Documentation
+
+- **[Backend README](backend/README.md)**: configuration, sending real email, how each feature works, the full API reference, running in production with Docker, health checks and metrics.
+- **[Frontend README](frontend/README.md)**: the pages, scripts, unit and end-to-end tests, and accessibility.
+- **API docs**: Swagger UI at http://localhost:8080/swagger-ui.html while the backend runs.
 
 ## License
 
