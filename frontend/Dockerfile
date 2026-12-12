@@ -12,7 +12,9 @@
 # Lint, typecheck and tests don't run here: CI runs them before building.
 
 # ---- build ----
-FROM node:24-alpine AS build
+# On the builder's own platform, even for another one: the built files are the same on
+# every platform, so an arm64 image doesn't need Node to run under emulation.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /build
 
 # Dependencies first: they change less often than the code, so this layer stays cached.
