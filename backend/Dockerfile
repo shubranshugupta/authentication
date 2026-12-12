@@ -9,7 +9,9 @@
 # The tests don't run here: they need Docker themselves. CI runs them before building.
 
 # ---- build ----
-FROM eclipse-temurin:25-jdk AS build
+# On the builder's own platform, even for another one: the jar is the same on every
+# platform, so an arm64 image doesn't need Maven to run under emulation.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /build
 
 # Dependencies first: they change less often than the code, so this layer stays cached.
