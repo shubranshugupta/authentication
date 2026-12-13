@@ -255,9 +255,10 @@ authentication/
 │   ├── e2e/                 Playwright tests
 │   ├── docker/              nginx config for the image
 │   └── Dockerfile
-├── notification-service/    Sends the emails, from a RabbitMQ queue (being split out of the backend)
+├── notification-service/    Sends the emails, from a RabbitMQ queue (RUNBOOK.md: when its alerts fire)
 ├── contracts/email/         Sample email messages both services are tested against
-├── docker-compose.yml       MySQL, Redis and Mailpit; with --profile app, both images too
+├── deploy/                  RabbitMQ setup (users, plugins), Prometheus alert rules and their tests
+├── docker-compose.yml       MySQL, Redis, Mailpit, RabbitMQ and the notification service; with --profile app, the API and web app too
 ├── docs/images/             The screenshots in this README
 └── .github/                 CI, releases to Docker Hub, CodeQL and Dependabot
 ```

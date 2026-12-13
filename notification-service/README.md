@@ -130,7 +130,8 @@ In prod, mail must use TLS (STARTTLS on port 587).
 |---|---|---|
 | `NOTIFICATION_PAYLOAD_KEY` | a built-in key in dev (the same as the backend's dev default); none in prod, **required** | base64, exactly 32 bytes; the same as the auth service's |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT` | `localhost`, `5672`; in prod `5671`, with TLS | |
-| `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | `guest` | **required** in prod |
+| `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | `guest` | **required** in prod: `authcore-notification`, from `deploy/rabbitmq/setup.sh` |
+| `RABBITMQ_VIRTUAL_HOST` | `/` | `authcore` in production (`deploy/rabbitmq/setup.sh`) |
 | `RABBITMQ_SSL_ENABLED` | `true` in prod | |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_DATABASE` | `localhost`, `6379`, `1` | Use a database other than the auth service's (0). |
 | `REDIS_PASSWORD`, `REDIS_SSL_ENABLED` | none, `false` | the password is **required** in prod |
@@ -150,6 +151,12 @@ In `prod` (`SPRING_PROFILES_ACTIVE=prod`, the Docker image's default), the app d
   - `duplicate`: a repeat, skipped;
   - `retried`: moved to a retry queue;
   - `dead`: moved to the dead-letter queue. **Alert on any `dead`.**
+
+## In production
+
+- **RabbitMQ:** its own virtual host and a least-privilege user for each service, made by `deploy/rabbitmq/setup.sh`; TLS, including a private CA. See [deploy/README.md](../deploy/README.md).
+- **Alerts:** `deploy/prometheus/alerts.yml`, tested in CI.
+- **When one fires, or to send dead letters again:** [RUNBOOK.md](RUNBOOK.md).
 
 ## Tests
 
