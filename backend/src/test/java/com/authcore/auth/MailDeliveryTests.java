@@ -19,7 +19,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -27,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -42,8 +42,8 @@ import com.jayway.jsonpath.JsonPath;
  * through Mailpit's HTTP API. Unlike the other tests, JavaMailSender is not mocked,
  * so this runs in its own Spring context.
  */
-@DisabledIfEnvironmentVariable(named = "NOTIFICATIONS_MODE", matches = "(?i)queue",
-        disabledReason = "sends over SMTP like the local EmailListener, which queue mode replaces with the outbox")
+// Local mode, whatever the rest of the run uses: it sends over SMTP like the local EmailListener.
+@TestPropertySource(properties = "auth.notifications.mode=local")
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")

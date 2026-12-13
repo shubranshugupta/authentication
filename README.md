@@ -121,11 +121,15 @@ The people in the screenshots are made up.
 flowchart LR
     user([User]) --> web["Web app<br/>React · port 3000"]
     web -- "JSON over HTTPS<br/>access token in memory<br/>refresh token in an HttpOnly cookie" --> api["REST API<br/>Spring Boot · port 8080"]
-    api --> mysql[("MySQL<br/>users, sessions,<br/>codes, audit log")]
+    api --> mysql[("MySQL<br/>users, sessions,<br/>codes, email outbox")]
     api --> redis[("Redis<br/>rate limits")]
-    api --> smtp["SMTP<br/>verification codes,<br/>security emails"]
+    api -- "emails, through<br/>the outbox" --> rabbit[["RabbitMQ"]]
+    rabbit --> notification["Notification service<br/>Spring Boot"]
+    notification --> smtp["SMTP<br/>verification codes,<br/>security emails"]
     api -.-> google["Google<br/>optional sign-in"]
 ```
+
+Emails go out through their own service: the API writes each one to an outbox table in the same transaction as the change that caused it, publishes it to RabbitMQ, and the [notification service](notification-service/) renders and sends it, trying again while the mail server is down. An email is never lost, even if the API stops right after a sign-up.
 
 A login, step by step:
 
@@ -164,7 +168,7 @@ docker compose --env-file env.properties up -d
 ./mvnw spring-boot:run
 ```
 
-`docker compose` starts MySQL, Redis and [Mailpit](https://mailpit.axllent.org), which catches every email the app sends. The API runs at http://localhost:8080, with interactive docs at http://localhost:8080/swagger-ui.html. The [backend README](backend/README.md#quick-start) explains each step, including how to generate the two keys.
+`docker compose` starts MySQL, Redis, RabbitMQ, the notification service (its image is built the first time, which takes a few minutes) and [Mailpit](https://mailpit.axllent.org), which catches every email. The API runs at http://localhost:8080, with interactive docs at http://localhost:8080/swagger-ui.html. The [backend README](backend/README.md#quick-start) explains each step, including how to generate the two keys.
 
 **2. Start the web app**, in a second terminal:
 

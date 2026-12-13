@@ -74,8 +74,6 @@ class RequiredSettingsTests {
         MockEnvironment environment = withModeLists().withProperty("auth.notifications.mode", "local");
 
         assertThatThrownBy(() -> check(environment)).hasMessage("Missing settings: MAIL_HOST");
-        // The default is local.
-        assertThatThrownBy(() -> check(withModeLists())).hasMessage("Missing settings: MAIL_HOST");
     }
 
     /** Queue mode publishes to RabbitMQ: it needs RabbitMQ and the key, not the mail server. */
@@ -84,6 +82,9 @@ class RequiredSettingsTests {
         MockEnvironment environment = withModeLists().withProperty("auth.notifications.mode", "QUEUE");
 
         assertThatThrownBy(() -> check(environment)).hasMessage("Missing settings: RABBITMQ_HOST, NOTIFICATION_PAYLOAD_KEY");
+        // The default is queue.
+        assertThatThrownBy(() -> check(withModeLists()))
+                .hasMessage("Missing settings: RABBITMQ_HOST, NOTIFICATION_PAYLOAD_KEY");
     }
 
     private static MockEnvironment withModeLists() {

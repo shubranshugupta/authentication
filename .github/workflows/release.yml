@@ -1,9 +1,11 @@
-# Publishes both images to Docker Hub when a version tag is pushed:
+# Publishes the images to Docker Hub when a version tag is pushed:
 #   git tag v1.2.0 && git push origin v1.2.0
 #
 # One repository, <DOCKERHUB_USERNAME>/authcore, with the part in each tag:
 #   api-1.2.0, api-1.2, api-latest   the backend (backend/Dockerfile)
 #   web-1.2.0, web-1.2, web-latest   the web app (frontend/Dockerfile)
+#   notification-1.2.0, ...          the notification service, which sends the API's emails
+#                                    (notification-service/Dockerfile)
 # Each for linux/amd64 and linux/arm64.
 #
 # Setup, once, in the GitHub repository's Settings → Secrets and variables → Actions:
@@ -42,6 +44,10 @@ jobs:
             context: frontend
             title: AuthCore web app
             description: The AuthCore web app (React), served by nginx
+          - part: notification
+            context: notification-service
+            title: AuthCore notification service
+            description: Sends the AuthCore API's emails, from RabbitMQ (Spring Boot, Java)
     steps:
       - name: Check the Docker Hub settings
         env:

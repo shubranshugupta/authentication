@@ -39,8 +39,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-// NOTIFICATIONS_MODE=local (the default). In queue mode, OutboxWriter takes the emails instead.
-@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "local", matchIfMissing = true)
+// NOTIFICATIONS_MODE=local only. In queue mode (the default), OutboxWriter takes the emails instead.
+@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "local")
 public class EmailListener {
     /** 3 tries: at once, after 1 second, and 3 seconds after that. */
     private static final RetryTemplate RETRY = new RetryTemplate(RetryPolicy.builder()

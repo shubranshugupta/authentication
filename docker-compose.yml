@@ -3,7 +3,8 @@
 name: authentication
 
 # The whole system for local use. By default, the services the backend needs: MySQL, Redis,
-# Mailpit, and RabbitMQ (only used with NOTIFICATIONS_MODE=queue). Start them with the same settings the backend reads:
+# Mailpit, RabbitMQ, and the notification service, which sends the backend's emails (its
+# image is built from notification-service/ the first time, which takes a few minutes). Start them with the same settings the backend reads:
 #   docker compose --env-file backend/env.properties up -d
 # Without --env-file, the defaults below are used; they match backend/src/main/resources/
 # application-dev.yml. Docker Compose also finds this file from backend/ or frontend/, where
@@ -17,9 +18,10 @@ name: authentication
 #   docker compose --env-file backend/env.properties --profile app up -d --build
 # The web app is then at http://localhost:3000 and the API at http://localhost:8080.
 #
-# Emails: by default the API sends them itself, to Mailpit. With NOTIFICATIONS_MODE=queue
-# and a NOTIFICATION_PAYLOAD_KEY (openssl rand -base64 32) in backend/env.properties, it
-# publishes them to RabbitMQ instead, and the notification service sends them to Mailpit.
+# Emails: the API writes them to its outbox and publishes them to RabbitMQ; the notification
+# service sends them to Mailpit. Both use a development-only key unless
+# NOTIFICATION_PAYLOAD_KEY is set. With NOTIFICATIONS_MODE=local, the API sends them to
+# Mailpit itself instead, and the notification service has nothing to do.
 services:
   mysql:
     image: mysql:8.4
@@ -59,8 +61,8 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: 1        # accept any username/password (the app logs in to SMTP)
       MP_SMTP_AUTH_ALLOW_INSECURE: 1    # allow that login without TLS (local only)
 
-  # The queue between the API and the notification service (NOTIFICATIONS_MODE=queue). Its web
-  # UI, to look at the queues and dead letters: http://localhost:15672 (guest / guest).
+  # The queue between the API and the notification service. Its web UI, to look at the
+  # queues and dead letters: http://localhost:15672 (guest / guest).
   rabbitmq:
     image: rabbitmq:4-management-alpine
     ports:
@@ -101,18 +103,19 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       AUTH_ADMIN_EMAILS: ${AUTH_ADMIN_EMAILS:-}
-      NOTIFICATIONS_MODE: ${NOTIFICATIONS_MODE:-local}
-      NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:-}
+      NOTIFICATIONS_MODE: ${NOTIFICATIONS_MODE:-queue}
+      # Development only, like the dev profile's default: set your own for anything else.
+      NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:-9ZKpRmo4foWcJ/JavbynG+y9kXE0R8hw4MprckVh/TI=}
       RABBITMQ_HOST: rabbitmq
     ports:
       - "127.0.0.1:8080:8080"   # the API
       - "127.0.0.1:8081:8081"   # health checks and metrics
 
-  # Sends the emails the API publishes to RabbitMQ (NOTIFICATIONS_MODE=queue), from
-  # notification-service/Dockerfile. In local mode it just waits: nothing is published.
+  # Sends the emails the API publishes to RabbitMQ, from notification-service/Dockerfile.
+  # Started by default, like MySQL and Redis: without it, no email arrives. (In local mode
+  # it just waits: nothing is published.)
   notification:
     build: ./notification-service
-    profiles: ["app"]
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -127,9 +130,8 @@ services:
       REDIS_HOST: redis
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
-      # The same key as the API's. Empty: the service stops at startup and says so, which
-      # only matters in queue mode.
-      NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:-}
+      # The same key as the API's; development only by default.
+      NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:-9ZKpRmo4foWcJ/JavbynG+y9kXE0R8hw4MprckVh/TI=}
     ports:
       - "127.0.0.1:8082:8082"   # health checks and metrics
 

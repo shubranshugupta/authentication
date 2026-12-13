@@ -32,7 +32,7 @@ public class RequiredSettings implements EnvironmentPostProcessor, Ordered {
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         Binder binder = Binder.get(environment);
-        boolean queue = "queue".equalsIgnoreCase(environment.getProperty("auth.notifications.mode", "local").strip());
+        boolean queue = "queue".equalsIgnoreCase(environment.getProperty("auth.notifications.mode", "queue").strip());
         List<String> required = new ArrayList<>(binder.bind(LIST, Bindable.listOf(String.class)).orElse(List.of()));
         required.addAll(binder.bind(queue ? QUEUE_LIST : LOCAL_LIST, Bindable.listOf(String.class)).orElse(List.of()));
         List<String> missing = required.stream()

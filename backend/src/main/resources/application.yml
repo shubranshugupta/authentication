@@ -169,13 +169,13 @@ auth:
         from: ${MAIL_FROM}
         from-name: AuthCore
 
-    # How emails go out. local (the default): this app sends them over SMTP itself.
-    # queue: they're written to the outbox table and published to RabbitMQ, where the
-    # notification service (notification-service/) sends them. queue needs
-    # NOTIFICATION_PAYLOAD_KEY, the same as the notification service's: base64, exactly 32
-    # bytes (openssl rand -base64 32).
+    # How emails go out. queue (the default): they're written to the outbox table and
+    # published to RabbitMQ, where the notification service (notification-service/) sends
+    # them. It needs NOTIFICATION_PAYLOAD_KEY, the same as the notification service's:
+    # base64, exactly 32 bytes (openssl rand -base64 32). local: this app sends them over
+    # SMTP itself, without RabbitMQ or the notification service.
     notifications:
-        mode: ${NOTIFICATIONS_MODE:local}
+        mode: ${NOTIFICATIONS_MODE:queue}
         payload-key: ${NOTIFICATION_PAYLOAD_KEY:}
         # How often the relay publishes the outbox, in milliseconds.
         relay-interval-ms: 1000

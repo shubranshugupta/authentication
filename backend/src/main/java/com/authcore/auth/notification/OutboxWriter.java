@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue")
+@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
 public class OutboxWriter {
     static final String TYPE = "email";
     static final int VERSION = 1;
