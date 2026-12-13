@@ -73,6 +73,8 @@ public class AuthConfigProperties {
     private TotpConfigProperties totp = new TotpConfigProperties();
     @Valid
     private GoogleConfigProperties google = new GoogleConfigProperties();
+    @Valid
+    private NotificationsConfigProperties notifications = new NotificationsConfigProperties();
 
     /**
      * Signing in with Google (F5). Off unless a client id is set; then the secret is needed
@@ -215,5 +217,40 @@ public class AuthConfigProperties {
 
         @NotBlank
         private String fromName;
+    }
+
+    /**
+     * How emails go out (NOTIFICATIONS_MODE). {@code local}: this app sends them over SMTP
+     * itself (EmailListener). {@code queue}: they're written to the outbox table, and the
+     * OutboxRelay publishes them to RabbitMQ for the notification service. Both work the same
+     * for the rest of the app, which only publishes EmailRequested.
+     */
+    @Data
+    @NoArgsConstructor
+    public static class NotificationsConfigProperties {
+        public enum Mode {
+            LOCAL, QUEUE
+        }
+
+        private Mode mode = Mode.LOCAL;
+
+        /**
+         * NOTIFICATION_PAYLOAD_KEY: base64, exactly 32 bytes, the same as the notification
+         * service's. Encrypts the template's values in each message. Only used in queue mode.
+         */
+        @ToString.Exclude
+        private String payloadKey;
+
+        @AssertTrue(message = "auth.notifications.payload-key (NOTIFICATION_PAYLOAD_KEY) must be base64 of exactly "
+                + "32 bytes when auth.notifications.mode is queue. Generate one with: openssl rand -base64 32")
+        public boolean isPayloadKeyValid() {
+            if (mode != Mode.QUEUE)
+                return true;
+            try {
+                return payloadKey != null && Decoders.BASE64.decode(payloadKey.strip()).length == 32;
+            } catch (DecodingException e) {
+                return false;
+            }
+        }
     }
 }

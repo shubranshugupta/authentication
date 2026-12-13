@@ -2,8 +2,8 @@
 # they've always had (authentication-mysql-1, and so on), wherever this file is run from.
 name: authentication
 
-# The whole system for local use. By default, the services the backend needs: MySQL, Redis
-# and Mailpit. Start them with the same settings the backend reads:
+# The whole system for local use. By default, the services the backend needs: MySQL, Redis,
+# Mailpit, and RabbitMQ (only used with NOTIFICATIONS_MODE=queue). Start them with the same settings the backend reads:
 #   docker compose --env-file backend/env.properties up -d
 # Without --env-file, the defaults below are used; they match backend/src/main/resources/
 # application-dev.yml. Docker Compose also finds this file from backend/ or frontend/, where
@@ -16,6 +16,10 @@ name: authentication
 # you run by hand first, they use the same ports):
 #   docker compose --env-file backend/env.properties --profile app up -d --build
 # The web app is then at http://localhost:3000 and the API at http://localhost:8080.
+#
+# Emails: by default the API sends them itself, to Mailpit. With NOTIFICATIONS_MODE=queue
+# and a NOTIFICATION_PAYLOAD_KEY (openssl rand -base64 32) in backend/env.properties, it
+# publishes them to RabbitMQ instead, and the notification service sends them to Mailpit.
 services:
   mysql:
     image: mysql:8.4
@@ -55,6 +59,19 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: 1        # accept any username/password (the app logs in to SMTP)
       MP_SMTP_AUTH_ALLOW_INSECURE: 1    # allow that login without TLS (local only)
 
+  # The queue between the API and the notification service (NOTIFICATIONS_MODE=queue). Its web
+  # UI, to look at the queues and dead letters: http://localhost:15672 (guest / guest).
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    ports:
+      - "127.0.0.1:5672:5672"     # AMQP
+      - "127.0.0.1:15672:15672"   # web UI
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
   # The app from the Dockerfile; only with --profile app (see above).
   app:
     build: ./backend
@@ -66,6 +83,8 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      rabbitmq:
+        condition: service_healthy
     environment:
       # dev, not the image's prod: Mailpit has no TLS, which prod requires.
       SPRING_PROFILES_ACTIVE: dev
@@ -82,9 +101,37 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       AUTH_ADMIN_EMAILS: ${AUTH_ADMIN_EMAILS:-}
+      NOTIFICATIONS_MODE: ${NOTIFICATIONS_MODE:-local}
+      NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:-}
+      RABBITMQ_HOST: rabbitmq
     ports:
       - "127.0.0.1:8080:8080"   # the API
       - "127.0.0.1:8081:8081"   # health checks and metrics
+
+  # Sends the emails the API publishes to RabbitMQ (NOTIFICATIONS_MODE=queue), from
+  # notification-service/Dockerfile. In local mode it just waits: nothing is published.
+  notification:
+    build: ./notification-service
+    profiles: ["app"]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      # dev: Mailpit has no TLS, and RabbitMQ here none either.
+      SPRING_PROFILES_ACTIVE: dev
+      RABBITMQ_HOST: rabbitmq
+      REDIS_HOST: redis
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      # The same key as the API's. Empty: the service stops at startup and says so, which
+      # only matters in queue mode.
+      NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:-}
+    ports:
+      - "127.0.0.1:8082:8082"   # health checks and metrics
 
   # The web app, from frontend/Dockerfile. API_URL is the API's address as the browser
   # sees it: the port published above, not the app service's name.

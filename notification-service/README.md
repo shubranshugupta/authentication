@@ -4,7 +4,7 @@ Sends the emails that AuthCore's auth service ([`../backend`](../backend/)) asks
 
 It has no API of its own: only health checks and metrics, on port 8082.
 
-> **Status:** step 1 of [the plan](../notification-service.md). The service works on its own; the auth service still sends its emails itself until step 2 makes it publish them here.
+> **Status:** the auth service publishes its emails here when it runs with `NOTIFICATIONS_MODE=queue` (see the [backend README](../backend/README.md#emails-through-the-notification-service)). By default (`local`) it still sends them itself.
 
 ## How a message is handled
 
@@ -83,11 +83,13 @@ cp env.properties.example env.properties   # then set NOTIFICATION_PAYLOAD_KEY
 ./mvnw spring-boot:run
 ```
 
-It expects RabbitMQ on `localhost:5672` (`guest`/`guest`), Redis on `localhost:6379` (database 1), and Mailpit on `localhost:1025`. Step 2 of the plan adds RabbitMQ to the repository's `docker-compose.yml`; until then:
+It expects RabbitMQ on `localhost:5672` (`guest`/`guest`), Redis on `localhost:6379` (database 1), and Mailpit on `localhost:1025`, as the repository's `docker-compose.yml` starts them:
 
 ```bash
-docker run -d --name rabbitmq -p 127.0.0.1:5672:5672 -p 127.0.0.1:15672:15672 rabbitmq:4-management-alpine
+docker compose --env-file backend/env.properties up -d    # from the repository's root
 ```
+
+With `--profile app`, compose builds and runs this service too, next to the API.
 
 Health: http://localhost:8082/actuator/health. Metrics: http://localhost:8082/actuator/prometheus.
 

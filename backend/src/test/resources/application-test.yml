@@ -23,3 +23,11 @@ auth:
         # JavaMailSender is a mock in most tests (nothing is sent); MailDeliveryTests
         # sends for real, to a Mailpit container.
         from: noreply@authcore.test
+    # The whole suite runs in either mode: NOTIFICATIONS_MODE=queue ./mvnw verify runs it
+    # with the outbox and a RabbitMQ container, and the tests read the emails from the
+    # outbox instead of the mail mock (IntegrationTest#sentEmails). CI runs both.
+    notifications:
+        mode: ${NOTIFICATIONS_MODE:local}
+        # Test-only key (base64 of "test-only-notification-key-32-by").
+        payload-key: dGVzdC1vbmx5LW5vdGlmaWNhdGlvbi1rZXktMzItYnk=
+        relay-interval-ms: 200
