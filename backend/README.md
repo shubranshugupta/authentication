@@ -512,6 +512,8 @@ The integration tests start real MySQL and Redis containers with [Testcontainers
 
 [Flyway](https://documentation.red-gate.com/flyway) owns the schema: the migrations in `src/main/resources/db/migration` run at startup, and Hibernate only validates the result. Every schema change needs a new file (`V17__...sql`, and so on). **Never edit or delete a migration that has already run.** Databases that ran it refuse to start without it.
 
+To see the whole schema in one place, read [`src/main/resources/db/schema.sql`](src/main/resources/db/schema.sql): every table as it stands after all the migrations, with what each column is for. Nothing runs it, so update it when you add a migration.
+
 ### Project structure
 
 Packages under `com.authcore.auth`, grouped by feature:
