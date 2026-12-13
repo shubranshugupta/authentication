@@ -165,6 +165,10 @@ Every setting is an environment variable. In development, the app also reads `en
 | `MAIL_HOST`, `MAIL_PORT` | Mailpit: `localhost`, `1025` (dev); port `587` in prod | The SMTP server. `MAIL_HOST` is **required** in prod. |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | `dev` (dev) | The SMTP login. **Required** in prod. |
 | `MAIL_FROM` | `noreply@authcore.local` (dev) | The sender's address, which your mail provider must accept. **Required** in prod. |
+| `NOTIFICATIONS_MODE` | `local` | `local`: the app sends emails over SMTP itself. `queue`: it publishes them to RabbitMQ for the [notification service](../notification-service/), and `MAIL_HOST`, `MAIL_USERNAME` and `MAIL_PASSWORD` aren't needed. See [Emails through the notification service](#emails-through-the-notification-service). |
+| `NOTIFICATION_PAYLOAD_KEY` | none | Queue mode: encrypts the codes and links in each message. Base64, exactly 32 bytes, the same as the notification service's. **Required** in queue mode. |
+| `RABBITMQ_HOST`, `RABBITMQ_PORT` | `localhost`, `5672` (dev); in prod `5671` with TLS | Queue mode: the broker. `RABBITMQ_HOST` is **required** in queue mode in prod. |
+| `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `RABBITMQ_SSL_ENABLED` | `guest` (dev); TLS on in prod | **Required** in queue mode in prod. |
 | **The web app** | | |
 | `FRONTEND_URL` | `http://localhost:3000` (dev) | Where the links in emails point to. **Required** in prod. |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | The browser apps allowed to call the API: exact origins, comma-separated, never `*`. |
@@ -208,6 +212,18 @@ For test accounts, use aliases of your own address: `you+test1@gmail.com` and `y
 4. Set `MAIL_HOST=email-smtp.<region>.amazonaws.com`, `MAIL_PORT=587`, the SMTP credentials as `MAIL_USERNAME` and `MAIL_PASSWORD`, and `MAIL_FROM` to the verified address.
 
 The app retries a failed email 3 times. `authcore_emails_total{outcome="failed"}` counts the ones that still failed, and the log says why.
+
+### Emails through the notification service
+
+With `NOTIFICATIONS_MODE=queue`, the app doesn't send emails itself. The [notification service](../notification-service/) sends them:
+
+1. **The outbox.** Every email the app asks for is written to the `outbox_messages` table in the same transaction as the change that caused it. So an email goes out if and only if that change was saved, even if the app stops right after. The codes and links in it are encrypted with `NOTIFICATION_PAYLOAD_KEY`.
+2. **The relay.** Every second, the relay publishes waiting rows to RabbitMQ (exchange `authcore.notifications`). It marks a row published only once RabbitMQ confirms it and has a queue to put it in. Several servers can run it at once.
+3. **The notification service** takes the messages from its queue, renders them and sends them. It skips repeats and tries again when the mail server is down.
+
+**While RabbitMQ is down,** or before the notification service has created its queue, emails wait in the outbox and the app keeps working. Watch `authcore_outbox_oldest_seconds`; the log also reports emails that have waited more than an hour. Published rows are deleted after 7 days.
+
+To try it locally, set `NOTIFICATIONS_MODE=queue` and a `NOTIFICATION_PAYLOAD_KEY` in `env.properties`, start RabbitMQ (`docker compose up -d rabbitmq`), and run the notification service with the same key.
 
 ## How it works
 
@@ -474,7 +490,10 @@ Besides the usual JVM, HTTP and connection-pool metrics:
 | `authcore_audit_events_total{event, reason}` | every audit event, e.g. `event="LOGIN_FAILED", reason="WRONG_PASSWORD"` |
 | `authcore_rate_limit_refused_total{limit}` | requests refused by a rate limit |
 | `authcore_rate_limit_redis_failures_total` | Redis errors. Each one switches rate limits off for a few seconds, so alert on it. |
-| `authcore_emails_total{template, outcome}` | emails sent, or failed after 3 tries |
+| `authcore_emails_total{template, outcome}` | emails sent, or failed after 3 tries (local mode) |
+| `authcore_outbox_pending` | queue mode: emails in the outbox not yet published to RabbitMQ |
+| `authcore_outbox_oldest_seconds` | queue mode: how long the oldest of them has waited. Alert when it stays above a few minutes. |
+| `authcore_outbox_published_total{outcome}` | queue mode: publishes to RabbitMQ that were confirmed (`published`) or will be tried again (`failed`) |
 
 ### Logs
 
@@ -494,7 +513,8 @@ Every hour (`CLEANUP_CRON`), a job deletes:
 - expired sessions;
 - used refresh tokens older than 7 days;
 - expired codes and links;
-- devices not seen for 90 days.
+- devices not seen for 90 days;
+- in queue mode, outbox messages published more than 7 days ago.
 
 Several servers can run it at the same time.
 
@@ -506,11 +526,13 @@ Several servers can run it at the same time.
 ./mvnw verify
 ```
 
-The integration tests start real MySQL and Redis containers with [Testcontainers](https://testcontainers.com), so Docker must be running. They don't need `env.properties`, and they never send real emails. GitHub Actions runs them on every pull request and every push to `main`, and also builds the Docker image. CodeQL scans the code, and Dependabot proposes dependency updates.
+The integration tests start real MySQL and Redis containers with [Testcontainers](https://testcontainers.com), so Docker must be running. They don't need `env.properties`, and they never send real emails.
+
+`NOTIFICATIONS_MODE=queue ./mvnw verify` runs the same tests with emails going through the outbox and a RabbitMQ container; the tests then read the emails from the outbox. CI runs both. GitHub Actions runs them on every pull request and every push to `main`, and also builds the Docker image. CodeQL scans the code, and Dependabot proposes dependency updates.
 
 ### Database migrations
 
-[Flyway](https://documentation.red-gate.com/flyway) owns the schema: the migrations in `src/main/resources/db/migration` run at startup, and Hibernate only validates the result. Every schema change needs a new file (`V17__...sql`, and so on). **Never edit or delete a migration that has already run.** Databases that ran it refuse to start without it.
+[Flyway](https://documentation.red-gate.com/flyway) owns the schema: the migrations in `src/main/resources/db/migration` run at startup, and Hibernate only validates the result. Every schema change needs a new file (`V18__...sql`, and so on). **Never edit or delete a migration that has already run.** Databases that ran it refuse to start without it.
 
 To see the whole schema in one place, read [`src/main/resources/db/schema.sql`](src/main/resources/db/schema.sql): every table as it stands after all the migrations, with what each column is for. Nothing runs it, so update it when you add a migration.
 
