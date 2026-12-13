@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,8 @@ import com.authcore.auth.support.IntegrationTest;
 import jakarta.mail.internet.MimeMessage;
 
 /** A3: one event and one listener send every email. */
+@DisabledIfEnvironmentVariable(named = "NOTIFICATIONS_MODE", matches = "(?i)queue",
+        disabledReason = "tests the local EmailListener, which queue mode replaces with the outbox")
 @ExtendWith(OutputCaptureExtension.class)
 class EmailListenerTests extends IntegrationTest {
     private static final int EMAILS = 200;

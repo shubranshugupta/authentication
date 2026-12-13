@@ -56,10 +56,40 @@ class RequiredSettingsTests {
         new YamlPropertySourceLoader().load("prod", new ClassPathResource("application-prod.yml"))
                 .forEach(environment.getPropertySources()::addLast);
 
-        assertThat(Binder.get(environment).bind(RequiredSettings.LIST, Bindable.listOf(String.class)).get())
+        Binder binder = Binder.get(environment);
+        assertThat(binder.bind(RequiredSettings.LIST, Bindable.listOf(String.class)).get())
                 .containsExactlyInAnyOrder("DB_HOST", "DB_DATABASE", "DB_USER", "DB_PASSWORD",
-                        "REDIS_HOST", "REDIS_PASSWORD", "MAIL_HOST", "MAIL_USERNAME", "MAIL_PASSWORD",
-                        "MAIL_FROM", "JWT_SECRET_KEY", "TOTP_ENCRYPTION_KEY", "FRONTEND_URL");
+                        "REDIS_HOST", "REDIS_PASSWORD", "MAIL_FROM", "JWT_SECRET_KEY", "TOTP_ENCRYPTION_KEY",
+                        "FRONTEND_URL");
+        assertThat(binder.bind(RequiredSettings.LOCAL_LIST, Bindable.listOf(String.class)).get())
+                .containsExactlyInAnyOrder("MAIL_HOST", "MAIL_USERNAME", "MAIL_PASSWORD");
+        assertThat(binder.bind(RequiredSettings.QUEUE_LIST, Bindable.listOf(String.class)).get())
+                .containsExactlyInAnyOrder("RABBITMQ_HOST", "RABBITMQ_USERNAME", "RABBITMQ_PASSWORD",
+                        "NOTIFICATION_PAYLOAD_KEY");
+    }
+
+    /** Local mode sends over SMTP itself: it needs the mail server, not RabbitMQ. */
+    @Test
+    void localModeNeedsTheMailServer() {
+        MockEnvironment environment = withModeLists().withProperty("auth.notifications.mode", "local");
+
+        assertThatThrownBy(() -> check(environment)).hasMessage("Missing settings: MAIL_HOST");
+        // The default is local.
+        assertThatThrownBy(() -> check(withModeLists())).hasMessage("Missing settings: MAIL_HOST");
+    }
+
+    /** Queue mode publishes to RabbitMQ: it needs RabbitMQ and the key, not the mail server. */
+    @Test
+    void queueModeNeedsRabbitMqAndTheKey() {
+        MockEnvironment environment = withModeLists().withProperty("auth.notifications.mode", "QUEUE");
+
+        assertThatThrownBy(() -> check(environment)).hasMessage("Missing settings: RABBITMQ_HOST, NOTIFICATION_PAYLOAD_KEY");
+    }
+
+    private static MockEnvironment withModeLists() {
+        return new MockEnvironment()
+                .withProperty(RequiredSettings.LOCAL_LIST, "MAIL_HOST")
+                .withProperty(RequiredSettings.QUEUE_LIST, "RABBITMQ_HOST, NOTIFICATION_PAYLOAD_KEY");
     }
 
     /** Registered in spring.factories: it runs before anything connects anywhere. */

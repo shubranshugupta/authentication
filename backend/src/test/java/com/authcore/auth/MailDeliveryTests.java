@@ -19,6 +19,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -41,6 +42,8 @@ import com.jayway.jsonpath.JsonPath;
  * through Mailpit's HTTP API. Unlike the other tests, JavaMailSender is not mocked,
  * so this runs in its own Spring context.
  */
+@DisabledIfEnvironmentVariable(named = "NOTIFICATIONS_MODE", matches = "(?i)queue",
+        disabledReason = "sends over SMTP like the local EmailListener, which queue mode replaces with the outbox")
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")

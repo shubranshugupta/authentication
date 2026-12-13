@@ -25,6 +25,13 @@ spring:
         username: ${MAIL_USERNAME:dev}
         password: ${MAIL_PASSWORD:dev}
 
+    # RabbitMQ from docker-compose.yml, for NOTIFICATIONS_MODE=queue.
+    rabbitmq:
+        host: ${RABBITMQ_HOST:localhost}
+        port: ${RABBITMQ_PORT:5672}
+        username: ${RABBITMQ_USERNAME:guest}
+        password: ${RABBITMQ_PASSWORD:guest}
+
     jpa:
         show-sql: true
 

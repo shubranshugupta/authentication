@@ -7,7 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -25,12 +27,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.authcore.auth.notification.PayloadCipher;
 import com.authcore.auth.token.TokenPurpose;
 import com.authcore.auth.user.User;
 import com.authcore.auth.user.UserRepository;
@@ -43,9 +47,14 @@ import io.jsonwebtoken.security.Keys;
 import jakarta.mail.Message;
 import jakarta.mail.Multipart;
 import jakarta.mail.Part;
+import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.Cookie;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Base class for the integration tests: the whole application against real MySQL and
@@ -76,6 +85,20 @@ public abstract class IntegrationTest {
     /** A mock that captures the emails (CapturedMailConfiguration). */
     @Autowired
     protected JavaMailSender mailSender;
+
+    /** How emails go out in this run: local (the mail mock) or queue (the outbox). */
+    @Value("${auth.notifications.mode}")
+    private String notificationsMode;
+
+    /** Queue mode only: decrypts the outbox's emails. */
+    @Autowired(required = false)
+    private PayloadCipher payloadCipher;
+
+    @Autowired
+    private TemplateEngine templateEngine;
+
+    @Autowired
+    private JsonMapper json;
 
     @Value("${auth.token.secret-key}")
     private String jwtSecret;
@@ -290,8 +313,18 @@ public abstract class IntegrationTest {
         return fail("Fewer than " + count + " emails with subject '" + subject + "' were sent to " + to);
     }
 
-    /** The emails with this subject sent to this address so far, oldest first. */
+    protected boolean queueMode() {
+        return "queue".equalsIgnoreCase(notificationsMode);
+    }
+
+    /**
+     * The emails with this subject sent to this address so far, oldest first. In queue mode,
+     * the ones written to the outbox: decrypted and rendered like the notification service
+     * would, so a test reads the same email either way.
+     */
     protected List<MimeMessage> sentEmails(String to, String subject) throws Exception {
+        if (queueMode())
+            return outboxEmails(to, subject);
         List<MimeMessage> messages = new ArrayList<>();
         for (Invocation invocation : Mockito.mockingDetails(mailSender).getInvocations()) {
             if (invocation.getMethod().getName().equals("send")
@@ -301,6 +334,27 @@ public abstract class IntegrationTest {
                     && subject.equals(message.getSubject())) {
                 messages.add(message);
             }
+        }
+        return messages;
+    }
+
+    private List<MimeMessage> outboxEmails(String to, String subject) throws Exception {
+        List<MimeMessage> messages = new ArrayList<>();
+        for (String payload : jdbc.queryForList("select payload from outbox_messages order by created_at", String.class)) {
+            JsonNode message = json.readTree(payload);
+            if (!to.equals(message.get("to").asString()) || !subject.equals(message.get("subject").asString()))
+                continue;
+            UUID id = UUID.fromString(message.get("id").asString());
+            Map<String, Object> values = new HashMap<>();
+            for (Map.Entry<String, JsonNode> value : json.readTree(payloadCipher.decrypt(id, message.get("data").asString())).properties())
+                values.put(value.getKey(), value.getValue().isNull() ? null : value.getValue().asString());
+            MimeMessage email = new MimeMessage((Session) null);
+            MimeMessageHelper helper = new MimeMessageHelper(email, true, "UTF-8");
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(templateEngine.process(message.get("template").asString(), new Context(null, values)), true);
+            email.saveChanges();
+            messages.add(email);
         }
         return messages;
     }

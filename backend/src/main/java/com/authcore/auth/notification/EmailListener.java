@@ -3,6 +3,7 @@ package com.authcore.auth.notification;
 import java.io.UnsupportedEncodingException;
 import java.time.Duration;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.retry.RetryException;
 import org.springframework.core.retry.RetryPolicy;
@@ -38,6 +39,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 @RequiredArgsConstructor
+// NOTIFICATIONS_MODE=local (the default). In queue mode, OutboxWriter takes the emails instead.
+@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "local", matchIfMissing = true)
 public class EmailListener {
     /** 3 tries: at once, after 1 second, and 3 seconds after that. */
     private static final RetryTemplate RETRY = new RetryTemplate(RetryPolicy.builder()

@@ -40,10 +40,13 @@ class RegistrationAndLoginFlowTests extends IntegrationTest {
                 .contains("cid:authcoreLogo")
                 .contains("AuthCore");
 
-        // The sender comes from auth.mail.from / from-name, not from the SMTP login.
-        InternetAddress from = (InternetAddress) verificationEmail.getFrom()[0];
-        assertThat(from.getAddress()).isEqualTo("noreply@authcore.test");
-        assertThat(from.getPersonal()).isEqualTo("AuthCore");
+        // The sender comes from auth.mail.from / from-name, not from the SMTP login. In queue
+        // mode the notification service sets it (and its tests check it).
+        if (!queueMode()) {
+            InternetAddress from = (InternetAddress) verificationEmail.getFrom()[0];
+            assertThat(from.getAddress()).isEqualTo("noreply@authcore.test");
+            assertThat(from.getPersonal()).isEqualTo("AuthCore");
+        }
     }
 
     @Test

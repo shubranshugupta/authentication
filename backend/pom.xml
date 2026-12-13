@@ -118,6 +118,11 @@
 			<artifactId>bcprov-jdk18on</artifactId>
 			<version>1.87</version>
 		</dependency>
+		<!-- The outbox's relay publishes emails to the notification service (NOTIFICATIONS_MODE=queue). -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-rabbitmq</artifactId>
+		</dependency>
 		<!-- Social login with Google (F5). Off unless GOOGLE_CLIENT_ID is set. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -160,9 +165,29 @@
 			<artifactId>testcontainers-mysql</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-rabbitmq</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-rabbitmq-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
+		<testResources>
+			<testResource>
+				<directory>src/test/resources</directory>
+			</testResource>
+			<!-- The sample email messages both services are tested against (contracts/email/*.json). -->
+			<testResource>
+				<directory>../contracts</directory>
+				<targetPath>contracts</targetPath>
+			</testResource>
+		</testResources>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

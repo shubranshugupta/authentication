@@ -1,8 +1,8 @@
--- AuthCore's database schema, as it stands after every migration (V1 to V16).
+-- AuthCore's database schema, as it stands after every migration (V1 to V17).
 --
 -- FOR READING ONLY. Nothing runs this file: Flyway builds the schema from db/migration
 -- (and only from there), and Hibernate only checks it (ddl-auto: validate). To change the
--- schema, add a new migration (V17__...sql) and update this file to match.
+-- schema, add a new migration (V18__...sql) and update this file to match.
 --
 -- How the tables relate (every foreign key is "on delete cascade": deleting a user removes
 -- everything that belongs to them):
@@ -13,6 +13,8 @@
 --          ├─── totp_credentials      (one per user)
 --          ├─< recovery_codes
 --          └─< social_identities      (at most one Google account per user)
+--
+--   outbox_messages                    (on its own: emails waiting for RabbitMQ)
 --
 -- Not in MySQL: rate-limit counters (Redis keys that expire), the audit log (log lines on
 -- the logger AUDIT), and the two-factor login challenge and Google sign-in state (a signed
@@ -150,3 +152,20 @@ create table social_identities (
     constraint uk_social_identities_user_provider unique (user_id, provider),
     constraint fk_social_identities_user foreign key (user_id) references users (id) on delete cascade
 ) engine = InnoDB;
+
+
+-- Emails waiting to be published to RabbitMQ for the notification service (V17, used with
+-- NOTIFICATIONS_MODE=queue). Written in the same transaction as the change that caused the
+-- email; the relay publishes them and sets published_at once RabbitMQ confirms. Published
+-- rows are deleted after 7 days.
+create table outbox_messages (
+    id           char(36)      not null,            -- the message's id (a UUID), also its RabbitMQ messageId
+    type         varchar(32)   not null,            -- 'email'
+    payload      varchar(8000) not null,            -- the message as JSON; its "data" (codes, links) encrypted
+    created_at   datetime(6)   not null,
+    published_at datetime(6),                       -- null until RabbitMQ confirmed it
+    attempts     integer       not null default 0,  -- failed publishes so far
+    primary key (id)
+) engine = InnoDB;
+
+create index ix_outbox_messages_unpublished on outbox_messages (published_at, created_at);
