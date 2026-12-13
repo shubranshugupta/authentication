@@ -1,0 +1,143 @@
+# Unit tests for alerts.yml: each alert fires when it should, and not before or otherwise.
+#   promtool test rules alerts_test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # ---- the outbox ----------------------------------------------------------------------------
+  - name: an email waiting over 5 minutes, for 5 minutes, pages
+    interval: 1m
+    input_series:
+      # Waits from minute 0: 0, 60, 120, ... seconds old.
+      - series: 'authcore_outbox_oldest_seconds{job="authcore-api"}'
+        values: '0+60x15'
+      - series: 'up{job="authcore-notification"}'
+        values: '1x15'
+    alert_rule_test:
+      # Over 300 s from minute 6; "for: 5m" holds it until minute 11.
+      - eval_time: 10m
+        alertname: AuthCoreEmailsStuckInOutbox
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: AuthCoreEmailsStuckInOutbox
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Emails have waited in the outbox for more than 5 minutes
+              runbook: notification-service/RUNBOOK.md#authcoreemailsstuckinoutbox
+
+  - name: an outbox that keeps up never alerts
+    interval: 1m
+    input_series:
+      # Emails come and go within seconds.
+      - series: 'authcore_outbox_oldest_seconds{job="authcore-api"}'
+        values: '0 2 0 1 0 3 0 0 1 0 0 2 0 0 0 1'
+      - series: 'authcore_outbox_published_total{job="authcore-api",outcome="published"}'
+        values: '0+5x15'
+      - series: 'authcore_outbox_published_total{job="authcore-api",outcome="failed"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: AuthCoreEmailsStuckInOutbox
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: AuthCoreOutboxPublishFailing
+        exp_alerts: []
+
+  - name: publishing failing for 10 minutes warns; a short blip doesn't
+    interval: 1m
+    input_series:
+      # A blip at minute 2, then failures from minute 10 on.
+      - series: 'authcore_outbox_published_total{job="authcore-api",outcome="failed"}'
+        values: '0 0 3 3 3 3 3 3 3 3 3 5 7 9 11 13 15 17 19 21 23 25 27 29 31 33 35 37'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: AuthCoreOutboxPublishFailing
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: AuthCoreOutboxPublishFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: The backend has failed to publish emails to RabbitMQ for 10 minutes
+              runbook: notification-service/RUNBOOK.md#authcoreoutboxpublishfailing
+
+  # ---- the notification service --------------------------------------------------------------
+  - name: one dead letter alerts at once, naming its template
+    interval: 1m
+    input_series:
+      - series: 'notification_emails_total{job="authcore-notification",outcome="dead",template="password_reset_email"}'
+        values: '0 0 0 1 1 1'
+      - series: 'notification_emails_total{job="authcore-notification",outcome="sent",template="verify_registration_email"}'
+        values: '0+10x5'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: NotificationEmailDeadLettered
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: NotificationEmailDeadLettered
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              template: password_reset_email
+            exp_annotations:
+              summary: An email went to the dead-letter queue
+              runbook: notification-service/RUNBOOK.md#notificationemaildeadlettered
+
+  - name: retries for 10 minutes warn; a few don't
+    interval: 1m
+    input_series:
+      # A few retries around minute 1, then steady retries from minute 8 (the mail server is down).
+      - series: 'notification_emails_total{job="authcore-notification",outcome="retried",template="verify_registration_email"}'
+        values: '0 2 2 2 2 2 2 2 2 4 6 8 10 12 14 16 18 20 22 24 26 28 30'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: NotificationEmailsRetrying
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: NotificationEmailsRetrying
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Emails have been retried for 10 minutes
+              runbook: notification-service/RUNBOOK.md#notificationemailsretrying
+
+  - name: the notification service down for 2 minutes pages
+    interval: 1m
+    input_series:
+      - series: 'up{job="authcore-notification"}'
+        values: '1 1 1 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: NotificationServiceDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: NotificationServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: authcore-notification
+            exp_annotations:
+              summary: The notification service is down; no email is sent
+              runbook: notification-service/RUNBOOK.md#notificationservicedown
+
+  - name: no notification service scraped at all pages too
+    interval: 1m
+    input_series:
+      - series: 'up{job="authcore-api"}'
+        values: '1x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: NotificationServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: authcore-notification
+            exp_annotations:
+              summary: The notification service is down; no email is sent
+              runbook: notification-service/RUNBOOK.md#notificationservicedown
