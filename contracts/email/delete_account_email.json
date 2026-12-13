@@ -1,0 +1,12 @@
+{
+  "to": "jane@example.com",
+  "subject": "Delete Account",
+  "template": "delete_account_email",
+  "values": {
+    "firstName": "Jane",
+    "lastName": "Doe",
+    "frontendUrl": "https://app.example.com/",
+    "token": "12345678",
+    "validFor": "10 minutes"
+  }
+}

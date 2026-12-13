@@ -1,0 +1,45 @@
+# Production. Activate with SPRING_PROFILES_ACTIVE=prod (the Docker image's default).
+# No files are imported and there are no defaults for hosts or credentials.
+spring:
+    rabbitmq:
+        host: ${RABBITMQ_HOST}
+        port: ${RABBITMQ_PORT:5671}
+        username: ${RABBITMQ_USERNAME}
+        password: ${RABBITMQ_PASSWORD}
+        ssl:
+            enabled: ${RABBITMQ_SSL_ENABLED:true}
+
+    data:
+        redis:
+            host: ${REDIS_HOST}
+            port: ${REDIS_PORT:6379}
+            password: ${REDIS_PASSWORD}
+            database: ${REDIS_DATABASE:1}
+            ssl:
+                enabled: ${REDIS_SSL_ENABLED:false}
+
+    mail:
+        host: ${MAIL_HOST}
+        port: ${MAIL_PORT:587}
+        username: ${MAIL_USERNAME}
+        password: ${MAIL_PASSWORD}
+        properties:
+            mail:
+                smtp:
+                    # Refuse to send unencrypted.
+                    starttls:
+                        required: true
+
+logging:
+    structured:
+        format:
+            console: ecs
+
+notification:
+    # Checked before anything starts (RequiredSettings). Every variable above without a
+    # default belongs here.
+    required-settings: >-
+        RABBITMQ_HOST, RABBITMQ_USERNAME, RABBITMQ_PASSWORD,
+        REDIS_HOST, REDIS_PASSWORD,
+        MAIL_HOST, MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM,
+        NOTIFICATION_PAYLOAD_KEY

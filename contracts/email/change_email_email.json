@@ -1,0 +1,12 @@
+{
+  "to": "jane@example.com",
+  "subject": "Confirm your new AuthCore email",
+  "template": "change_email_email",
+  "values": {
+    "firstName": "Jane",
+    "lastName": "Doe",
+    "frontendUrl": "https://app.example.com/",
+    "token": "12345678",
+    "validFor": "15 minutes"
+  }
+}

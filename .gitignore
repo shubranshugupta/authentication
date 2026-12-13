@@ -32,8 +32,9 @@ dependency-reduced-pom.xml
 buildNumber.properties
 .mvn/timing.properties
 .flattened-pom.xml
-# The Maven wrapper jar must stay tracked. This line has to come after "*.jar".
-!.mvn/wrapper/maven-wrapper.jar
+# Every Maven wrapper jar (backend/, notification-service/) must stay tracked. This line
+# has to come after "*.jar", and needs the **/ to match below the root.
+!**/.mvn/wrapper/maven-wrapper.jar
 
 ### Gradle (in case the build ever moves to Gradle) ###
 .gradle/
@@ -101,6 +102,7 @@ test-results/
 IMPROVEMENTS.md
 frontend.md
 PHASE-*.md
+notification*.md
 
 ### Logs and runtime files ###
 *.log

@@ -3,7 +3,8 @@
 version: 2
 updates:
   - package-ecosystem: maven
-    directory: /backend
+    # Both Java services in one pull request, so they stay on the same Spring Boot.
+    directories: [/backend, /notification-service]
     schedule:
       interval: weekly
     groups:
@@ -30,7 +31,7 @@ updates:
       interval: weekly
 
   - package-ecosystem: docker
-    directory: /backend
+    directories: [/backend, /notification-service]
     schedule:
       interval: weekly
     ignore:
