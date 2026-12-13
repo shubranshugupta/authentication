@@ -27,5 +27,8 @@ spring:
         password: ${MAIL_PASSWORD:dev}
 
 notification:
+    # DEVELOPMENT ONLY, and public: the same default as the backend's dev profile, so the
+    # two work together without setup. prod has no default.
+    payload-key: ${NOTIFICATION_PAYLOAD_KEY:9ZKpRmo4foWcJ/JavbynG+y9kXE0R8hw4MprckVh/TI=}
     mail:
         from: ${MAIL_FROM:noreply@authcore.local}

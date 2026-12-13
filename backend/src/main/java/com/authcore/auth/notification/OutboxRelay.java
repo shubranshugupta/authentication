@@ -40,7 +40,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue")
+@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
 public class OutboxRelay {
     static final int BATCH = 100;
     private static final long CONFIRM_WAIT_SECONDS = 10;

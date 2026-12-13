@@ -232,7 +232,7 @@ public class AuthConfigProperties {
             LOCAL, QUEUE
         }
 
-        private Mode mode = Mode.LOCAL;
+        private Mode mode = Mode.QUEUE;
 
         /**
          * NOTIFICATION_PAYLOAD_KEY: base64, exactly 32 bytes, the same as the notification

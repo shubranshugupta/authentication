@@ -26,7 +26,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue")
+@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
 public class OutboxCleanup {
     static final Duration KEEP_PUBLISHED = Duration.ofDays(7);
     static final Duration TOO_OLD = Duration.ofHours(1);

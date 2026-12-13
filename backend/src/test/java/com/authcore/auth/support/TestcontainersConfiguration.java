@@ -56,7 +56,7 @@ public class TestcontainersConfiguration {
     /** NOTIFICATIONS_MODE=queue: the outbox's relay publishes to it. */
     @Bean
     @ServiceConnection
-    @ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue")
+    @ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
     RabbitMQContainer rabbitMqContainer() {
         return new RabbitMQContainer(DockerImageName.parse("rabbitmq:4-management-alpine"));
     }
@@ -66,7 +66,7 @@ public class TestcontainersConfiguration {
      * messages are routed somewhere, as in production. Nothing reads it here.
      */
     @Bean
-    @ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue")
+    @ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
     Declarables notificationServiceQueue() {
         Queue email = QueueBuilder.durable(NOTIFICATION_QUEUE)
                 .deadLetterExchange("").deadLetterRoutingKey(NOTIFICATION_QUEUE + ".dlq").build();

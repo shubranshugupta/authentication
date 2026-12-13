@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Configuration;
  * it, and its row waits in the outbox; nothing is lost.
  */
 @Configuration
-@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue")
+@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
 public class QueueConfig {
     public static final String EXCHANGE = "authcore.notifications";
     public static final String ROUTING_KEY = "email";

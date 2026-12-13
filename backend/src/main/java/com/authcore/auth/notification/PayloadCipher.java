@@ -33,7 +33,7 @@ import com.authcore.auth.common.AuthConfigProperties;
  * </ul>
  */
 @Component
-@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue")
+@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
 public class PayloadCipher {
     private static final byte VERSION = 1;
     private static final int NONCE_BYTES = 12;
