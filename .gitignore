@@ -103,6 +103,7 @@ IMPROVEMENTS.md
 frontend.md
 PHASE-*.md
 notification*.md
+PRODUCTION*.md
 
 ### Logs and runtime files ###
 *.log

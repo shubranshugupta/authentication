@@ -82,13 +82,13 @@ You need Java 21 and Docker. From this folder:
 ./mvnw spring-boot:run
 ```
 
-It expects RabbitMQ on `localhost:5672` (`guest`/`guest`), Redis on `localhost:6379` (database 1), and Mailpit on `localhost:1025`, as the repository's `docker-compose.yml` starts them:
+It expects RabbitMQ on `localhost:5672` (`guest`/`guest`), Redis on `localhost:6379` (database 1), and Mailpit on `localhost:1025`. Start just those, from the repository's root:
 
 ```bash
-docker compose --env-file backend/env.properties up -d    # from the repository's root
+docker compose --env-file backend/env.properties up -d mysql redis mailpit rabbitmq
 ```
 
-With `--profile app`, compose builds and runs this service too, next to the API.
+A plain `docker compose up -d` also builds and starts **this service** in a container, with the mail settings from that env file. Don't run both at once: they would share the queue, and split the emails between them.
 
 Health: http://localhost:8082/actuator/health. Metrics: http://localhost:8082/actuator/prometheus.
 
@@ -133,7 +133,7 @@ In prod, mail must use TLS (STARTTLS on port 587).
 | `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | `guest` | **required** in prod: `authcore-notification`, from `deploy/rabbitmq/setup.sh` |
 | `RABBITMQ_VIRTUAL_HOST` | `/` | `authcore` in production (`deploy/rabbitmq/setup.sh`) |
 | `RABBITMQ_SSL_ENABLED` | `true` in prod | |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_DATABASE` | `localhost`, `6379`, `1` | Use a database other than the auth service's (0). |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_DATABASE` | `localhost`, `6379`, `1` | Use a database other than the auth service's (0). A managed Redis in cluster mode has only database 0: set `0` there; the keys can't collide (`notification:sent:…` here, `rate-limit:…` in the auth service). |
 | `REDIS_PASSWORD`, `REDIS_SSL_ENABLED` | none, `false` | the password is **required** in prod |
 | `MAIL_HOST`, `MAIL_PORT` | Mailpit: `localhost`, `1025`; in prod port `587` | **required** in prod |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | `dev` | **required** in prod |
@@ -175,6 +175,7 @@ Docker must be running: the tests start RabbitMQ, Redis and Mailpit with Testcon
   - an address refused for good;
   - an unknown version or template;
   - data copied from another message;
+  - a dead letter moved back to the queue, which gets all its tries again;
   - and that logs never show the address or the values.
 
 ## Docker
@@ -182,5 +183,7 @@ Docker must be running: the tests start RabbitMQ, Redis and Mailpit with Testcon
 ```bash
 docker build -t authcore-notification .
 ```
+
+Released images are on Docker Hub, as `<user>/authcore:notification-<version>` (the repository's `release.yml` publishes them for each version tag).
 
 Runs the `prod` profile as a non-root user.

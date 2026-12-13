@@ -106,10 +106,13 @@ docker run -p 3000:8080 -e API_URL=https://api.example.com authcore-web
 - **Every path** that isn't a file gets `index.html`, so links like `/verify-email` work on a full page load.
 - **Caching:** the built files in `/assets` have a hash in their names and are cached for a year; `index.html` is checked on every visit, so a new version shows up at once.
 - **Security headers** on every response: a Content Security Policy that allows scripts only from the app itself and requests only to it and `API_URL`, plus `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and `Permissions-Policy`. The inline theme script in `index.html` is allowed by its hash, worked out when the image is built.
+- **No HTTPS here,** and so no `Strict-Transport-Security` header: put the container behind a proxy or load balancer that ends TLS, and set HSTS there.
 
-The backend must accept the app's address: set its `FRONTEND_URL` and `CORS_ALLOWED_ORIGINS` to where this app is served, and `AUTH_COOKIE_SAME_SITE=None` if the two are on different domains. In production, both must use HTTPS. See the [backend README](../backend/README.md#configuration).
+The backend must accept the app's address: set its `FRONTEND_URL` and `CORS_ALLOWED_ORIGINS` to where this app is served. In production, both must use HTTPS. See the [backend README](../backend/README.md#configuration).
 
-To run the whole system from images, the API, the web app, MySQL, Redis and Mailpit, use `docker-compose.yml` at the repository's root: see the [root README](../README.md#or-run-everything-in-docker).
+Serve the app and the API from **one domain**, e.g. `app.example.com` and `api.example.com`. To the browser the refresh cookie is then a first-party cookie, and the backend's default `AUTH_COOKIE_SAME_SITE=Strict` works. On two different domains the cookie needs `AUTH_COOKIE_SAME_SITE=None`, and it becomes a third-party cookie: Safari blocks those by default, so there a reload would log the user out.
+
+To run the whole system from images (the API, the web app, the notification service, MySQL, Redis, RabbitMQ and Mailpit), use `docker-compose.yml` at the repository's root: see the [root README](../README.md#or-run-everything-in-docker). Released versions are on Docker Hub as `<user>/authcore:web-<version>`: see [Published images](../README.md#published-images).
 
 How the address gets in: `index.html` loads `/config.js` before the app. In development that file is empty and the app uses `VITE_API_URL`; in the image, nginx answers `/config.js` itself, with `API_URL`.
 

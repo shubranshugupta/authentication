@@ -7,7 +7,7 @@
 ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6db33f)
 ![React 19](https://img.shields.io/badge/React-19-61dafb)
 
-**AuthCore is a complete, self-hosted authentication system: a REST API and the web app that uses it.** Sign-up with email verification, login with short-lived JWTs and refresh cookies, a session per device, two-factor authentication, sign-in with Google, password reset, email change, rate limits, security emails and admin tools: the parts every app needs and few want to write again.
+**AuthCore is a complete, self-hosted authentication system: a REST API, the web app that uses it, and a service that sends its emails.** Sign-up with email verification, login with short-lived JWTs and refresh cookies, a session per device, two-factor authentication, sign-in with Google, password reset, email change, rate limits, security emails and admin tools: the parts every app needs and few want to write again.
 
 ![The AuthCore admin pages on a laptop, and the sessions page on a phone in dark mode](docs/images/hero.png)
 
@@ -26,12 +26,13 @@
 
 ## Why AuthCore
 
-Authentication looks simple until you build it: tokens that can be revoked, refresh tokens that can be stolen, codes that can be guessed, emails that reveal who has an account, and an admin who locks someone out by accident. AuthCore handles those cases, in two parts that run on their own:
+Authentication looks simple until you build it: tokens that can be revoked, refresh tokens that can be stolen, codes that can be guessed, emails that reveal who has an account, and an admin who locks someone out by accident. AuthCore handles those cases, in three parts that run on their own:
 
-- **[`backend/`](backend/)**: the API. Spring Boot 4 and Java 21, with MySQL for data and Redis for rate limits. Any app can use it: a web app, a mobile app or another service.
+- **[`backend/`](backend/)**: the API. Spring Boot 4 and Java 21, with MySQL for data, Redis for rate limits, and RabbitMQ to hand its emails on. Any app can use it: a web app, a mobile app or another service.
 - **[`frontend/`](frontend/)**: the web app. React 19 and TypeScript, with a page for everything the API does, from the first sign-up to the admin pages. It works on phones, in light and dark mode, and from the keyboard alone.
+- **[`notification-service/`](notification-service/)**: sends the emails. Spring Boot 4, reading the API's messages from RabbitMQ, rendering them from its templates and sending them over SMTP, with retries while the mail server is down.
 
-Both are tested on their own and together: unit tests on each side, integration tests against real MySQL and Redis, and end-to-end tests that drive a real browser through the web app against the real API.
+They're tested on their own and together: unit tests in each part, integration tests against real MySQL, Redis and RabbitMQ, contract tests that keep the API's email messages and the notification service in step, and end-to-end tests that drive a real browser through the web app against the real API.
 
 ## Screenshots
 
@@ -107,11 +108,13 @@ The people in the screenshots are made up.
 
 ### Operations
 
-- Health checks and Prometheus metrics on a separate port.
+- Emails through a transactional outbox and RabbitMQ: never lost, retried while the mail server is down, and kept in a dead-letter queue when they can't be sent.
+- Health checks and Prometheus metrics on a separate port, alert rules for the email path, and a [runbook](notification-service/RUNBOOK.md) for when they fire.
 - JSON logs with a trace ID per request.
 - OpenAPI documentation with Swagger UI.
 - Flyway database migrations.
-- A Docker image for each part: the API, and the web app served by nginx with strict security headers.
+- A Docker image for each part: the API, the notification service, and the web app served by nginx with strict security headers.
+- A script that sets up RabbitMQ for production with a user per service, each allowed only what it needs.
 - Releases published to Docker Hub for amd64 and arm64 when a version is tagged.
 - CI on every pull request, CodeQL scanning and Dependabot updates.
 
@@ -143,16 +146,17 @@ The [backend README](backend/README.md#how-it-works) explains each part in detai
 
 ## Tech stack
 
-| | Backend | Web app |
-|---|---|---|
-| Language | Java 21 | TypeScript (strict) |
-| Framework | Spring Boot 4.2: Spring Security, Spring Data JPA, Actuator | React 19, React Router |
-| Data | MySQL 8.4 with Flyway, Redis 7.4 | TanStack Query |
-| Forms and validation | Jakarta Bean Validation | React Hook Form, Zod |
-| UI | Thymeleaf for the emails | Tailwind CSS 4, shadcn/ui (Radix) |
-| Security | jjwt, Argon2id (Bouncy Castle), TOTP | Access token in memory only |
-| Tests | JUnit, Testcontainers | Vitest, Testing Library, MSW, Playwright, axe |
-| Build | Maven, Docker | Vite, Docker with nginx |
+| | Backend | Notification service | Web app |
+|---|---|---|---|
+| Language | Java 21 | Java 21 | TypeScript (strict) |
+| Framework | Spring Boot 4.2: Spring Security, Spring Data JPA, Actuator | Spring Boot 4.2: Spring Mail, Actuator | React 19, React Router |
+| Data | MySQL 8.4 with Flyway, Redis 7.4 | Redis 7.4, to skip repeats | TanStack Query |
+| Messaging | Spring AMQP, RabbitMQ 4 | Spring AMQP, RabbitMQ 4 | |
+| Forms and validation | Jakarta Bean Validation | Jakarta Bean Validation | React Hook Form, Zod |
+| UI | | Thymeleaf for the emails | Tailwind CSS 4, shadcn/ui (Radix) |
+| Security | jjwt, Argon2id (Bouncy Castle), TOTP, AES-GCM for the emails' codes and links | AES-GCM | Access token in memory only |
+| Tests | JUnit, Testcontainers | JUnit, Testcontainers | Vitest, Testing Library, MSW, Playwright, axe |
+| Build | Maven, Docker | Maven, Docker | Vite, Docker with nginx |
 
 ## Quick start
 
@@ -185,7 +189,7 @@ To make yourself an admin, add your email to `AUTH_ADMIN_EMAILS` in `backend/env
 
 ### Or run everything in Docker
 
-Each part has its own image: `backend/Dockerfile` for the API and `frontend/Dockerfile` for the web app. To build both and run them with MySQL, Redis and Mailpit:
+Each part has its own image: `backend/Dockerfile` for the API, `notification-service/Dockerfile` for the notification service and `frontend/Dockerfile` for the web app. To build them all and run them with MySQL, Redis, RabbitMQ and Mailpit:
 
 ```bash
 cd authentication
@@ -197,31 +201,34 @@ The web app is at http://localhost:3000, the API at http://localhost:8080 and Ma
 
 | Image | Build | Serves | Main settings |
 |---|---|---|---|
-| API | `docker build -t authcore backend` | Port 8080, health and metrics on 8081 | Database, Redis, mail and the two keys: see the [backend README](backend/README.md#configuration) |
+| API | `docker build -t authcore backend` | Port 8080, health and metrics on 8081 | Database, Redis, RabbitMQ, the two keys and `NOTIFICATION_PAYLOAD_KEY`: see the [backend README](backend/README.md#configuration) |
+| Notification service | `docker build -t authcore-notification notification-service` | No API: health and metrics on 8082 | RabbitMQ, Redis, the mail server and `NOTIFICATION_PAYLOAD_KEY`: see its [README](notification-service/README.md#settings) |
 | Web app | `docker build -t authcore-web frontend` | Port 8080, with nginx | `API_URL`, the API's public address: see the [frontend README](frontend/README.md#docker-image) |
 
 ### Published images
 
-Each release is published to Docker Hub as one repository, `<DOCKERHUB_USERNAME>/authcore`, with the part in the tag. Both are built for `linux/amd64` and `linux/arm64`:
+Each release is published to Docker Hub as one repository, `<DOCKERHUB_USERNAME>/authcore`, with the part in the tag. All three are built for `linux/amd64` and `linux/arm64`:
 
 | Tag | Image |
 |---|---|
 | `api-1.2.0`, `api-1.2`, `api-latest` | The API |
 | `web-1.2.0`, `web-1.2`, `web-latest` | The web app |
+| `notification-1.2.0`, `notification-1.2`, `notification-latest` | The notification service |
 
 ```bash
 docker pull <DOCKERHUB_USERNAME>/authcore:api-latest
 docker pull <DOCKERHUB_USERNAME>/authcore:web-latest
+docker pull <DOCKERHUB_USERNAME>/authcore:notification-latest
 ```
 
-To publish a release, tag a commit on `main` whose CI passed, and push the tag. The [Release workflow](.github/workflows/release.yml) builds both images and pushes them:
+To publish a release, tag a commit on `main` whose CI passed, and push the tag. The [Release workflow](.github/workflows/release.yml) builds the three images and pushes them:
 
 ```bash
 git tag v1.2.0
 git push origin v1.2.0
 ```
 
-A pre-release such as `v1.3.0-rc.1` gets only its own tags (`api-1.3.0-rc.1`, `web-1.3.0-rc.1`) and moves neither `1.3` nor `latest`.
+A pre-release such as `v1.3.0-rc.1` gets only its own tags (`api-1.3.0-rc.1`, `web-1.3.0-rc.1`, `notification-1.3.0-rc.1`) and moves neither `1.3` nor `latest`.
 
 Setup, once, in the GitHub repository's **Settings → Secrets and variables → Actions**:
 
@@ -235,19 +242,21 @@ The first release creates the `authcore` repository on Docker Hub if it doesn't 
 
 | What | Where | Command |
 |---|---|---|
-| Backend unit and integration tests, against real MySQL and Redis | `backend/` | `./mvnw verify` |
+| Backend unit and integration tests, against real MySQL, Redis and RabbitMQ | `backend/` | `./mvnw verify` |
+| Notification service tests, against real RabbitMQ and Redis | `notification-service/` | `./mvnw verify` |
 | Web app unit tests, against a fake backend | `frontend/` | `npm test -- --run` |
-| End-to-end tests: the web app in Chromium against the real backend | `frontend/` | `npm run e2e` |
+| End-to-end tests: the web app in Chromium against the real backend, with emails sent through the notification service | `frontend/` | `npm run e2e` |
+| The alert rules, with `promtool` | `deploy/prometheus/` | `promtool test rules alerts_test.yml` |
 
-CI runs all three on every pull request and every push to `main`. The end-to-end tests need the backend and its Docker services running: see the [frontend README](frontend/README.md#end-to-end-tests).
+Both Java services test against the sample messages in `contracts/email/`, so a change to the message on one side fails the other's tests too. CI runs all of the above on every pull request and every push to `main`, and builds the three Docker images. The end-to-end tests need the backend and its Docker services running: see the [frontend README](frontend/README.md#end-to-end-tests).
 
 ## Project structure
 
 ```
 authentication/
 ├── backend/                 The REST API
-│   ├── src/main/java/       One package per area: auth, user, session, token, mfa, social, ratelimit, audit, ...
-│   ├── src/main/resources/  Configuration, Flyway migrations, email templates
+│   ├── src/main/java/       One package per area: auth, user, session, token, mfa, social, ratelimit, audit, notification, ...
+│   ├── src/main/resources/  Configuration and Flyway migrations
 │   └── Dockerfile
 ├── frontend/                The web app
 │   ├── src/features/        The pages: auth, account, sessions, admin
@@ -255,7 +264,7 @@ authentication/
 │   ├── e2e/                 Playwright tests
 │   ├── docker/              nginx config for the image
 │   └── Dockerfile
-├── notification-service/    Sends the emails, from a RabbitMQ queue (RUNBOOK.md: when its alerts fire)
+├── notification-service/    Sends the emails, from a RabbitMQ queue, with their templates (RUNBOOK.md: when its alerts fire)
 ├── contracts/email/         Sample email messages both services are tested against
 ├── deploy/                  RabbitMQ setup (users, plugins), Prometheus alert rules and their tests
 ├── docker-compose.yml       MySQL, Redis, Mailpit, RabbitMQ and the notification service; with --profile app, the API and web app too
@@ -265,9 +274,11 @@ authentication/
 
 ## Documentation
 
-- **[Backend README](backend/README.md)**: configuration, sending real email, how each feature works, the full API reference, running in production with Docker, health checks and metrics.
-- **[Frontend README](frontend/README.md)**: the pages, scripts, unit and end-to-end tests, and accessibility.
-- **[Notification service README](notification-service/README.md)**: the message format, retries and dead letters, settings and tests.
+- **[Backend README](backend/README.md)**: configuration, how emails leave through the outbox, how each feature works, the full API reference, running in production with Docker, health checks and metrics.
+- **[Frontend README](frontend/README.md)**: the pages, scripts, unit and end-to-end tests, accessibility, and the Docker image.
+- **[Notification service README](notification-service/README.md)**: the message format, retries and dead letters, sending real email, settings and tests.
+- **[Notification service runbook](notification-service/RUNBOOK.md)**: what to do when an email alert fires, and how to change `NOTIFICATION_PAYLOAD_KEY`.
+- **[Deployment](deploy/README.md)**: RabbitMQ's users, plugins and TLS for production, and the Prometheus alert rules.
 - **API docs**: Swagger UI at http://localhost:8080/swagger-ui.html while the backend runs.
 
 ## License

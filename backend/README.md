@@ -3,7 +3,7 @@
 [![CI](https://github.com/shubranshugupta/authentication/actions/workflows/ci.yml/badge.svg)](https://github.com/shubranshugupta/authentication/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
 
-AuthCore is a stand-alone authentication service: a REST API that handles sign-up, login and everything around them, so that your apps don't have to. It's built with Spring Boot 4 and Java 21, stores its data in MySQL, and uses Redis for rate limits.
+AuthCore is a stand-alone authentication service: a REST API that handles sign-up, login and everything around them, so that your apps don't have to. It's built with Spring Boot 4 and Java 21, stores its data in MySQL, uses Redis for rate limits, and hands its emails to the [notification service](../notification-service/) through RabbitMQ.
 
 It covers:
 - **Accounts:** registration with email verification, password reset, email change, account deletion.
@@ -47,13 +47,14 @@ This folder is the backend: an API only. The web app that uses it is next to it,
 - Roles (`USER`, `ADMIN`), and an admin API whose actions need the admin's password.
 
 **Operations**
-- Health checks and Prometheus metrics, on a separate port.
+- Emails go through a transactional outbox and RabbitMQ to the notification service: none is lost if the app stops right after a sign-up, and none is sent for a change that was rolled back.
+- Health checks and Prometheus metrics, on a separate port, and alert rules for the email path ([deploy/](../deploy/README.md)).
 - JSON logs with a trace id per request, and an audit log of security events.
 - OpenAPI documentation with Swagger UI.
 - Flyway database migrations.
 - A Docker image, and CI with CodeQL and Dependabot.
 
-**Built with:** Spring Boot 4.2 (Spring Security, Spring Data JPA, Actuator), Java 21, MySQL 8.4 with Flyway, Redis 7.4, Thymeleaf (email templates), jjwt, Bouncy Castle (Argon2), springdoc-openapi, and Testcontainers for the tests.
+**Built with:** Spring Boot 4.2 (Spring Security, Spring Data JPA, Spring AMQP, Actuator), Java 21, MySQL 8.4 with Flyway, Redis 7.4, RabbitMQ 4, jjwt, Bouncy Castle (Argon2), springdoc-openapi, and Testcontainers for the tests.
 
 ## Quick start
 
@@ -90,7 +91,7 @@ docker compose --env-file env.properties up -d
 ```
 
 - MySQL is on port **3307**, so it doesn't clash with a MySQL already installed on your machine. Redis is on 6379.
-- [Mailpit](https://mailpit.axllent.org) catches every email the app sends. Its inbox is at **http://localhost:8025**.
+- [Mailpit](https://mailpit.axllent.org) catches every email. Its inbox is at **http://localhost:8025**.
 - **The [notification service](../notification-service/) sends the emails.** The app publishes them to RabbitMQ (web UI: http://localhost:15672, `guest`/`guest`), and the service sends them to Mailpit. Its image is built the first time, which takes a few minutes. In development, both use the same built-in key.
 - Everything listens on `127.0.0.1` only.
 - The compose file, `docker-compose.yml`, is at the repository's root, since it can run the web app too. Docker Compose finds it from this folder.
@@ -169,7 +170,7 @@ Every setting is an environment variable. In development, the app also reads `en
 | `RABBITMQ_VIRTUAL_HOST` | `/` | `authcore` in production. |
 | **The web app** | | |
 | `FRONTEND_URL` | `http://localhost:3000` (dev) | Where the links in emails point to. **Required** in prod. |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | The browser apps allowed to call the API: exact origins, comma-separated, never `*`. |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | The browser apps allowed to call the API: exact origins, comma-separated, never `*`. The default is for development, in prod too: **set it** to your web app's origin. |
 | `AUTH_COOKIE_SECURE` | `true` | The cookies' `Secure` flag. Browsers accept secure cookies from `http://localhost`, so keep it on. |
 | `AUTH_COOKIE_SAME_SITE` | `Strict` | `None` if the web app runs on a different domain from the API (needs HTTPS). |
 | **Optional features** | | |
@@ -423,9 +424,9 @@ From the `backend` folder:
 docker build -t authcore .
 ```
 
-The image runs the `prod` profile as a non-root user, so it needs every **required** setting from [Configuration](#configuration). The API listens on 8080, and health checks and metrics on 8081.
+The image runs the `prod` profile as a non-root user, so it needs every **required** setting from [Configuration](#configuration), and a RabbitMQ with the notification service for its emails. The API listens on 8080, and health checks and metrics on 8081. Released images are on Docker Hub (the repository's `release.yml` publishes them for each version tag).
 
-To try the image locally next to MySQL, Redis and Mailpit, run this. It also builds and starts the web app's image, at http://localhost:3000. Stop the app in your IDE and `npm run dev` first, since they use the same ports.
+To try the image locally next to MySQL, Redis, Mailpit, RabbitMQ and the notification service, run this. It also builds and starts the web app's image, at http://localhost:3000. Stop the apps you run by hand (backend, notification service, `npm run dev`) first, since they use the same ports.
 
 ```bash
 docker compose --env-file env.properties --profile app up -d --build
@@ -435,7 +436,9 @@ The web app's image is described in the [frontend README](../frontend/README.md#
 
 ### Checklist
 
-- **Set every required setting.** Generate new keys for production, and back up `TOTP_ENCRYPTION_KEY`.
+- **Set every required setting.** Generate new keys for production, and back up `TOTP_ENCRYPTION_KEY`. Set `CORS_ALLOWED_ORIGINS` to your web app's origin: its default is the development servers on `localhost`.
+- **Back up the database** (MySQL: users, sessions, two-factor secrets, the outbox), and test a restore. Without `TOTP_ENCRYPTION_KEY`, a restored database's two-factor secrets can't be read.
+- **Keep MySQL, Redis and RabbitMQ on a private network.** The app connects to MySQL with TLS when the server offers it, without checking its certificate (MySQL Connector/J's default); Redis TLS is `REDIS_SSL_ENABLED`, RabbitMQ's is on by default.
 - **Keep the management port (8081) internal.** It needs no login. Don't route it through your reverse proxy.
 - **Behind a reverse proxy, set `FORWARD_HEADERS_STRATEGY=native`.** Otherwise every user shares the proxy's IP address, and so its rate limits. Without a proxy, keep `none`, or clients could fake their address.
 - **Web app on a different domain** from the API: set `AUTH_COOKIE_SAME_SITE=None` (this needs HTTPS), and list the app's origin in `CORS_ALLOWED_ORIGINS`.
@@ -449,7 +452,7 @@ On `MANAGEMENT_PORT` (8081):
 | Endpoint | Use it for |
 |---|---|
 | `/actuator/health/liveness` | Is the app alive? If not, restart it. |
-| `/actuator/health/readiness` | Can it take requests? Needs the database. Not Redis: without Redis the app works, just without rate limits. |
+| `/actuator/health/readiness` | Can it take requests? Needs the database. Not Redis: without Redis the app works, just without rate limits. Not RabbitMQ: without it, emails wait in the outbox. |
 | `/actuator/health` | All checks, without details |
 | `/actuator/prometheus` | Metrics for [Prometheus](https://prometheus.io) |
 
@@ -521,7 +524,7 @@ Packages under `com.authcore.auth`, grouped by feature:
 | `mfa` | two-factor authentication |
 | `social` | signing in with Google |
 | `ratelimit` | rate limits |
-| `notification` | emails and security alerts |
+| `notification` | the email outbox (writer, relay to RabbitMQ, cleanup) and the security alerts |
 | `audit` | the audit log |
 | `common` | settings, error handling, validation, scheduling, API docs |
 

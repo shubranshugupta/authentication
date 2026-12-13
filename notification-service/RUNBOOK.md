@@ -95,3 +95,19 @@ curl -u admin:PASSWORD -X PUT -H 'content-type: application/json' \
 The shovel moves the messages that are there now, then removes itself. In development, use `amqp://` for both URIs (vhost `/`) and `guest`/`guest`.
 
 To **throw a dead letter away** instead (e.g. a refused address): **Get messages** with *Ack mode*: **Automatic ack**.
+
+---
+
+## Changing `NOTIFICATION_PAYLOAD_KEY`
+
+Every email in the backend's outbox and in RabbitMQ's queues was encrypted with the current key, and the notification service can only read it with that key. So change the key **only when nothing is in transit**:
+
+1. **Stop new emails:** stop the backend, or put it in maintenance. Emails are only made by requests.
+2. **Let everything drain:**
+   - `authcore_outbox_pending` must reach **0**;
+   - `notifications.email` and its retry queues must be **empty** (RabbitMQ's web UI → **Queues**);
+   - resend or throw away whatever is in `notifications.email.dlq`.
+3. **Set the new key on both services** (`openssl rand -base64 32`, the same value on both), and restart them.
+4. **Start the backend again.**
+
+Any message encrypted with the old key that still turns up goes to the dead-letter queue with `x-error: data doesn't decrypt with this key for this message`. It can't be sent; the user can ask for a new code.
