@@ -101,6 +101,7 @@ test-results/
 IMPROVEMENTS.md
 frontend.md
 PHASE-*.md
+notification*.md
 
 ### Logs and runtime files ###
 *.log

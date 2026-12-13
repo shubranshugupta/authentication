@@ -251,6 +251,8 @@ authentication/
 │   ├── e2e/                 Playwright tests
 │   ├── docker/              nginx config for the image
 │   └── Dockerfile
+├── notification-service/    Sends the emails, from a RabbitMQ queue (being split out of the backend)
+├── contracts/email/         Sample email messages both services are tested against
 ├── docker-compose.yml       MySQL, Redis and Mailpit; with --profile app, both images too
 ├── docs/images/             The screenshots in this README
 └── .github/                 CI, releases to Docker Hub, CodeQL and Dependabot
@@ -260,6 +262,7 @@ authentication/
 
 - **[Backend README](backend/README.md)**: configuration, sending real email, how each feature works, the full API reference, running in production with Docker, health checks and metrics.
 - **[Frontend README](frontend/README.md)**: the pages, scripts, unit and end-to-end tests, and accessibility.
+- **[Notification service README](notification-service/README.md)**: the message format, retries and dead letters, settings and tests.
 - **API docs**: Swagger UI at http://localhost:8080/swagger-ui.html while the backend runs.
 
 ## License
