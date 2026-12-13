@@ -19,7 +19,6 @@ import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mockito;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.Message;
@@ -30,7 +29,6 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.DockerClientFactory;
@@ -48,12 +46,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Queue mode (NOTIFICATIONS_MODE=queue): emails go into the outbox, in the same transaction
- * as their cause, and the relay publishes them to RabbitMQ, for the notification service.
- * In its own context with queue mode on, whatever mode the rest of the run uses.
+ * Emails go into the outbox, in the same transaction as their cause, and the relay publishes
+ * them to RabbitMQ, for the notification service.
  */
 @ExtendWith(OutputCaptureExtension.class)
-@TestPropertySource(properties = "auth.notifications.mode=queue")
 class OutboxTests extends IntegrationTest {
     private static final String QUEUE = TestcontainersConfiguration.NOTIFICATION_QUEUE;
 
@@ -98,9 +94,6 @@ class OutboxTests extends IntegrationTest {
         assertThat(decrypt(message).get("token")).asString().contains(link);
         // And it works.
         verifyEmail(link).andExpectAll(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
-        // Nothing went out over SMTP from here.
-        assertThat(Mockito.mockingDetails(mailSender).getInvocations())
-                .noneMatch(invocation -> invocation.getMethod().getName().equals("send"));
     }
 
     @Test

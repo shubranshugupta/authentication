@@ -1,6 +1,5 @@
 package com.authcore.auth.common;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.boot.EnvironmentPostProcessor;
@@ -13,11 +12,9 @@ import org.springframework.core.env.ConfigurableEnvironment;
 
 /**
  * Stops the startup when a setting listed in {@code auth.required-settings} is missing or
- * empty, and names all of them at once (M3). application-prod.yml lists them. Depending on
- * NOTIFICATIONS_MODE, so are those in {@code auth.required-local-settings} (SMTP) or
- * {@code auth.required-queue-settings} (RabbitMQ and the payload key).
+ * empty, and names all of them at once (M3). application-prod.yml lists them.
  *
- * <p>Without this, a missing DB_HOST, REDIS_HOST or MAIL_HOST is passed on as the text
+ * <p>Without this, a missing DB_HOST, REDIS_HOST or RABBITMQ_HOST is passed on as the text
  * "${DB_HOST}", and only fails at the first request that needs it.
  *
  * <p>Runs before any bean is created, so it's registered in META-INF/spring.factories
@@ -25,17 +22,11 @@ import org.springframework.core.env.ConfigurableEnvironment;
  */
 public class RequiredSettings implements EnvironmentPostProcessor, Ordered {
     static final String LIST = "auth.required-settings";
-    /** Also required, depending on how emails go out (NOTIFICATIONS_MODE). */
-    static final String LOCAL_LIST = "auth.required-local-settings";
-    static final String QUEUE_LIST = "auth.required-queue-settings";
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        Binder binder = Binder.get(environment);
-        boolean queue = "queue".equalsIgnoreCase(environment.getProperty("auth.notifications.mode", "queue").strip());
-        List<String> required = new ArrayList<>(binder.bind(LIST, Bindable.listOf(String.class)).orElse(List.of()));
-        required.addAll(binder.bind(queue ? QUEUE_LIST : LOCAL_LIST, Bindable.listOf(String.class)).orElse(List.of()));
-        List<String> missing = required.stream()
+        List<String> missing = Binder.get(environment).bind(LIST, Bindable.listOf(String.class))
+                .orElse(List.of()).stream()
                 .map(String::strip)
                 .filter(name -> !name.isEmpty())
                 .filter(name -> {

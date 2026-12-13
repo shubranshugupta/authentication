@@ -16,8 +16,6 @@ import java.util.regex.Pattern;
 
 import javax.crypto.SecretKey;
 
-import org.mockito.Mockito;
-import org.mockito.invocation.Invocation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,8 +24,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -44,12 +40,6 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import jakarta.mail.Message;
-import jakarta.mail.Multipart;
-import jakarta.mail.Part;
-import jakarta.mail.Session;
-import jakarta.mail.internet.InternetAddress;
-import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.Cookie;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
@@ -60,14 +50,14 @@ import tools.jackson.databind.json.JsonMapper;
  * Base class for the integration tests: the whole application against real MySQL and
  * Redis (Testcontainers), called over HTTP through MockMvc.
  *
- * <p>Every subclass shares one Spring context, so the containers start once per run.
- * {@link JavaMailSender} is a mock (CapturedMailConfiguration): emails are captured, never sent. Tests read links and
- * codes from those emails, like a user would; the database only has hashes of them.
+ * <p>Every subclass shares one Spring context, so the containers start once per run. Emails
+ * go to the outbox, as in production, and are never sent: tests read links and codes from
+ * them ({@link #sentEmails}), like a user would; the database only has hashes of them.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, CapturedMailConfiguration.class })
+@Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTest {
     protected static final String PASSWORD = "Str0ng-Passw0rd!";
 
@@ -82,16 +72,8 @@ public abstract class IntegrationTest {
     @Autowired
     protected JdbcTemplate jdbc;
 
-    /** A mock that captures the emails (CapturedMailConfiguration). */
+    /** Decrypts the outbox's emails. */
     @Autowired
-    protected JavaMailSender mailSender;
-
-    /** How emails go out in this run: local (the mail mock) or queue (the outbox). */
-    @Value("${auth.notifications.mode}")
-    private String notificationsMode;
-
-    /** Queue mode only: decrypts the outbox's emails. */
-    @Autowired(required = false)
     private PayloadCipher payloadCipher;
 
     @Autowired
@@ -297,15 +279,15 @@ public abstract class IntegrationTest {
      * latest one. Emails are sent on a background thread ({@code @Async}), so they can
      * arrive after the response.
      */
-    protected MimeMessage awaitEmail(String to, String subject) throws Exception {
+    protected SentEmail awaitEmail(String to, String subject) throws Exception {
         return awaitEmails(to, subject, 1).getLast();
     }
 
     /** Waits until this many emails were sent, oldest first. */
-    protected List<MimeMessage> awaitEmails(String to, String subject, int count) throws Exception {
+    protected List<SentEmail> awaitEmails(String to, String subject, int count) throws Exception {
         long deadline = System.currentTimeMillis() + EMAIL_WAIT_MILLIS;
         while (System.currentTimeMillis() < deadline) {
-            List<MimeMessage> messages = sentEmails(to, subject);
+            List<SentEmail> messages = sentEmails(to, subject);
             if (messages.size() >= count)
                 return messages;
             Thread.sleep(50);
@@ -313,75 +295,33 @@ public abstract class IntegrationTest {
         return fail("Fewer than " + count + " emails with subject '" + subject + "' were sent to " + to);
     }
 
-    protected boolean queueMode() {
-        return "queue".equalsIgnoreCase(notificationsMode);
-    }
-
     /**
-     * The emails with this subject sent to this address so far, oldest first. In queue mode,
-     * the ones written to the outbox: decrypted and rendered like the notification service
-     * would, so a test reads the same email either way.
+     * The emails with this subject asked for this address so far, oldest first: the ones in
+     * the outbox, decrypted and rendered with the notification service's own templates (a
+     * test resource), as the notification service would send them.
      */
-    protected List<MimeMessage> sentEmails(String to, String subject) throws Exception {
-        if (queueMode())
-            return outboxEmails(to, subject);
-        List<MimeMessage> messages = new ArrayList<>();
-        for (Invocation invocation : Mockito.mockingDetails(mailSender).getInvocations()) {
-            if (invocation.getMethod().getName().equals("send")
-                    && invocation.getArguments().length == 1
-                    && invocation.getArguments()[0] instanceof MimeMessage message
-                    && to.equals(recipient(message))
-                    && subject.equals(message.getSubject())) {
-                messages.add(message);
-            }
-        }
-        return messages;
-    }
-
-    private List<MimeMessage> outboxEmails(String to, String subject) throws Exception {
-        List<MimeMessage> messages = new ArrayList<>();
+    protected List<SentEmail> sentEmails(String to, String subject) throws Exception {
+        List<SentEmail> emails = new ArrayList<>();
         for (String payload : jdbc.queryForList("select payload from outbox_messages order by created_at", String.class)) {
             JsonNode message = json.readTree(payload);
-            if (!to.equals(message.get("to").asString()) || !subject.equals(message.get("subject").asString()))
+            // Skips rows that aren't emails (OutboxTests writes some of its own) and others' emails.
+            if (!to.equals(message.path("to").asString("")) || !subject.equals(message.path("subject").asString("")))
                 continue;
             UUID id = UUID.fromString(message.get("id").asString());
             Map<String, Object> values = new HashMap<>();
             for (Map.Entry<String, JsonNode> value : json.readTree(payloadCipher.decrypt(id, message.get("data").asString())).properties())
                 values.put(value.getKey(), value.getValue().isNull() ? null : value.getValue().asString());
-            MimeMessage email = new MimeMessage((Session) null);
-            MimeMessageHelper helper = new MimeMessageHelper(email, true, "UTF-8");
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(templateEngine.process(message.get("template").asString(), new Context(null, values)), true);
-            email.saveChanges();
-            messages.add(email);
+            emails.add(new SentEmail(to, subject,
+                    templateEngine.process(message.get("template").asString(), new Context(null, values))));
         }
-        return messages;
+        return emails;
     }
 
-    protected static String htmlBody(MimeMessage message) throws Exception {
-        String html = findHtml(message);
-        if (html == null)
-            fail("The email has no HTML part");
-        return html;
+    protected static String htmlBody(SentEmail email) {
+        return email.html();
     }
 
-    private static String findHtml(Part part) throws Exception {
-        Object content = part.getContent();
-        if (content instanceof String text && part.getDataHandler().getContentType().startsWith("text/html"))
-            return text;
-        if (content instanceof Multipart multipart) {
-            for (int i = 0; i < multipart.getCount(); i++) {
-                String html = findHtml(multipart.getBodyPart(i));
-                if (html != null)
-                    return html;
-            }
-        }
-        return null;
-    }
-
-    private static String recipient(MimeMessage message) throws Exception {
-        var recipients = message.getRecipients(Message.RecipientType.TO);
-        return recipients == null || recipients.length == 0 ? null : ((InternetAddress) recipients[0]).getAddress();
+    /** An email as the notification service would send it. */
+    protected record SentEmail(String to, String subject, String html) {
     }
 }

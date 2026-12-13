@@ -49,14 +49,6 @@
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-mysql</artifactId>
 		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-mail</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-thymeleaf</artifactId>
-		</dependency>
 		<!-- F3: the OpenAPI description and Swagger UI -->
 		<dependency>
 			<groupId>org.springdoc</groupId>
@@ -118,7 +110,7 @@
 			<artifactId>bcprov-jdk18on</artifactId>
 			<version>1.87</version>
 		</dependency>
-		<!-- The outbox's relay publishes emails to the notification service (NOTIFICATIONS_MODE=queue). -->
+		<!-- The outbox's relay publishes the emails to RabbitMQ, for the notification service. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-rabbitmq</artifactId>
@@ -170,6 +162,13 @@
 			<artifactId>testcontainers-rabbitmq</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- The tests render the emails from the outbox with the notification service's own
+		     templates (see testResources), to read their codes and links. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-thymeleaf</artifactId>
+			<scope>test</scope>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-rabbitmq-test</artifactId>
@@ -186,6 +185,11 @@
 			<testResource>
 				<directory>../contracts</directory>
 				<targetPath>contracts</targetPath>
+			</testResource>
+			<!-- The emails' templates: they live in the notification service, which sends them. -->
+			<testResource>
+				<directory>../notification-service/src/main/resources/templates</directory>
+				<targetPath>templates</targetPath>
 			</testResource>
 		</testResources>
 		<plugins>

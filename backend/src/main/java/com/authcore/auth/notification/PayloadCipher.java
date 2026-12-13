@@ -13,7 +13,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import com.authcore.auth.common.AuthConfigProperties;
@@ -33,7 +32,6 @@ import com.authcore.auth.common.AuthConfigProperties;
  * </ul>
  */
 @Component
-@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
 public class PayloadCipher {
     private static final byte VERSION = 1;
     private static final int NONCE_BYTES = 12;

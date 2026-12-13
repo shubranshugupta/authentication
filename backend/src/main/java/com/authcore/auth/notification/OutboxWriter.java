@@ -5,7 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -13,18 +12,16 @@ import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * In queue mode (NOTIFICATIONS_MODE=queue), turns each {@link EmailRequested} into a row of
- * the outbox, in the format the notification service reads (version 1, see
- * notification-service/README.md), with the template's values encrypted.
+ * Turns each {@link EmailRequested} into a row of the outbox, in the format the notification
+ * service reads (version 1, see notification-service/README.md), with the template's values
+ * encrypted. The notification service sends every email: this app has no SMTP code.
  *
  * <p>A plain {@link EventListener}, so it runs in the transaction that published the event:
- * the row commits, or rolls back, with the code or the change that caused the email. (The
- * local EmailListener waits for the commit instead, since it sends at once.) Without a
- * transaction, the row is saved in one of its own.
+ * the row commits, or rolls back, with the code or the change that caused the email. Without
+ * a transaction, the row is saved in one of its own.
  */
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
 public class OutboxWriter {
     static final String TYPE = "email";
     static final int VERSION = 1;

@@ -13,8 +13,6 @@ import org.springframework.http.HttpHeaders;
 import com.authcore.auth.support.IntegrationTest;
 import com.authcore.auth.user.User;
 
-import jakarta.mail.internet.InternetAddress;
-import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.Cookie;
 
 /** Registration, email verification, login, refresh, and access-token checks. */
@@ -34,19 +32,13 @@ class RegistrationAndLoginFlowTests extends IntegrationTest {
         assertThat(user.isEnabled()).isFalse();
         assertThat(user.getPassword()).isNotEqualTo(PASSWORD).startsWith("{argon2}$argon2id$");
 
-        MimeMessage verificationEmail = awaitEmail(email, "Verify Email");
+        SentEmail verificationEmail = awaitEmail(email, "Verify Email");
         assertThat(htmlBody(verificationEmail))
                 .contains("https://app.authcore.test/verify-email?token=" + verificationToken(email) + "\"")
                 .contains("cid:authcoreLogo")
                 .contains("AuthCore");
 
-        // The sender comes from auth.mail.from / from-name, not from the SMTP login. In queue
-        // mode the notification service sets it (and its tests check it).
-        if (!queueMode()) {
-            InternetAddress from = (InternetAddress) verificationEmail.getFrom()[0];
-            assertThat(from.getAddress()).isEqualTo("noreply@authcore.test");
-            assertThat(from.getPersonal()).isEqualTo("AuthCore");
-        }
+        // The sender is the notification service's (its tests check it).
     }
 
     @Test
