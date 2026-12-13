@@ -18,30 +18,12 @@ spring:
             ssl:
                 enabled: ${REDIS_SSL_ENABLED:false}
 
-    mail:
-        host: ${MAIL_HOST}
-        port: ${MAIL_PORT:587}
-        username: ${MAIL_USERNAME}
-        password: ${MAIL_PASSWORD}
-        properties:
-            mail:
-                smtp:
-                    # Refuse to send unencrypted: fail instead of falling back to plain text.
-                    starttls:
-                        required: true
-                    # JavaMail waits forever by default; a slow mail server would hang the
-                    # email threads and let queued emails pile up. Values in milliseconds.
-                    connectiontimeout: 5000
-                    timeout: 5000
-                    writetimeout: 5000
-
-    # Only used with NOTIFICATIONS_MODE=queue; then RABBITMQ_HOST, RABBITMQ_USERNAME and
-    # RABBITMQ_PASSWORD are required (auth.required-queue-settings).
+    # The emails go to RabbitMQ, with TLS by default; the notification service sends them.
     rabbitmq:
-        host: ${RABBITMQ_HOST:}
+        host: ${RABBITMQ_HOST}
         port: ${RABBITMQ_PORT:5671}
-        username: ${RABBITMQ_USERNAME:}
-        password: ${RABBITMQ_PASSWORD:}
+        username: ${RABBITMQ_USERNAME}
+        password: ${RABBITMQ_PASSWORD}
         ssl:
             enabled: ${RABBITMQ_SSL_ENABLED:true}
 
@@ -67,9 +49,6 @@ auth:
     # default belongs here.
     required-settings: >-
         DB_HOST, DB_DATABASE, DB_USER, DB_PASSWORD,
-        REDIS_HOST, REDIS_PASSWORD, MAIL_FROM,
+        REDIS_HOST, REDIS_PASSWORD,
+        RABBITMQ_HOST, RABBITMQ_USERNAME, RABBITMQ_PASSWORD, NOTIFICATION_PAYLOAD_KEY,
         JWT_SECRET_KEY, TOTP_ENCRYPTION_KEY, FRONTEND_URL
-    # And, depending on NOTIFICATIONS_MODE: local sends over SMTP itself, queue publishes to
-    # RabbitMQ for the notification service.
-    required-local-settings: MAIL_HOST, MAIL_USERNAME, MAIL_PASSWORD
-    required-queue-settings: RABBITMQ_HOST, RABBITMQ_USERNAME, RABBITMQ_PASSWORD, NOTIFICATION_PAYLOAD_KEY

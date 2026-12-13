@@ -20,8 +20,7 @@ name: authentication
 #
 # Emails: the API writes them to its outbox and publishes them to RabbitMQ; the notification
 # service sends them to Mailpit. Both use a development-only key unless
-# NOTIFICATION_PAYLOAD_KEY is set. With NOTIFICATIONS_MODE=local, the API sends them to
-# Mailpit itself instead, and the notification service has nothing to do.
+# NOTIFICATION_PAYLOAD_KEY is set.
 services:
   mysql:
     image: mysql:8.4
@@ -83,12 +82,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      mailpit:
-        condition: service_started
       rabbitmq:
         condition: service_healthy
+      notification:
+        condition: service_started
     environment:
-      # dev, not the image's prod: Mailpit has no TLS, which prod requires.
+      # dev, not the image's prod: its defaults match this file, and RabbitMQ here has no TLS.
       SPRING_PROFILES_ACTIVE: dev
       DB_HOST: mysql
       DB_PORT: 3306
@@ -96,14 +95,11 @@ services:
       DB_USER: ${DB_USER:-auth}
       DB_PASSWORD: ${DB_PASSWORD:-auth}
       REDIS_HOST: redis
-      MAIL_HOST: mailpit
-      MAIL_PORT: 1025
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in env.properties}
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?set TOTP_ENCRYPTION_KEY in env.properties}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       AUTH_ADMIN_EMAILS: ${AUTH_ADMIN_EMAILS:-}
-      NOTIFICATIONS_MODE: ${NOTIFICATIONS_MODE:-queue}
       # Development only, like the dev profile's default: set your own for anything else.
       NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:-9ZKpRmo4foWcJ/JavbynG+y9kXE0R8hw4MprckVh/TI=}
       RABBITMQ_HOST: rabbitmq
@@ -112,8 +108,7 @@ services:
       - "127.0.0.1:8081:8081"   # health checks and metrics
 
   # Sends the emails the API publishes to RabbitMQ, from notification-service/Dockerfile.
-  # Started by default, like MySQL and Redis: without it, no email arrives. (In local mode
-  # it just waits: nothing is published.)
+  # Started by default, like MySQL and Redis: without it, no email arrives.
   notification:
     build: ./notification-service
     depends_on:
@@ -128,8 +123,12 @@ services:
       SPRING_PROFILES_ACTIVE: dev
       RABBITMQ_HOST: rabbitmq
       REDIS_HOST: redis
-      MAIL_HOST: mailpit
-      MAIL_PORT: 1025
+      # Mailpit, unless the env file (e.g. backend/env.properties) names a real mail server.
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-dev}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-dev}
+      MAIL_FROM: ${MAIL_FROM:-noreply@authcore.local}
       # The same key as the API's; development only by default.
       NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:-9ZKpRmo4foWcJ/JavbynG+y9kXE0R8hw4MprckVh/TI=}
     ports:

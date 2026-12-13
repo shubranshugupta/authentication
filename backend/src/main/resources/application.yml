@@ -47,18 +47,8 @@ spring:
             connect-timeout: 2s
             timeout: 2s
 
-    # The mail server (host, port, login) is set per profile: dev sends to Mailpit,
-    # prod needs MAIL_HOST, MAIL_PORT, MAIL_USERNAME and MAIL_PASSWORD.
-    mail:
-        properties:
-            mail:
-                smtp:
-                    auth: true
-                    starttls:
-                        enable: true
-
-    # RabbitMQ, for NOTIFICATIONS_MODE=queue (the host and login are set per profile). Not
-    # connected to at all in local mode. The relay waits for RabbitMQ to confirm each
+    # RabbitMQ, where the outbox's relay publishes the emails for the notification service
+    # (the host and login are set per profile). The relay waits for RabbitMQ to confirm each
     # message, and wants it back if no queue takes it (mandatory).
     rabbitmq:
         connection-timeout: 5s
@@ -106,8 +96,8 @@ management:
                     # works (without rate limits), so it must stay in service.
                     include: readinessState, db
     health:
-        # Not even in queue mode: while RabbitMQ is down, emails wait in the outbox and the
-        # app keeps working. Watch authcore_outbox_oldest_seconds instead.
+        # Not part of the health checks: while RabbitMQ is down, emails wait in the outbox
+        # and the app keeps working. Watch authcore_outbox_oldest_seconds instead.
         rabbit:
             enabled: false
     tracing:
@@ -163,19 +153,11 @@ auth:
         client-id: ${GOOGLE_CLIENT_ID:}
         client-secret: ${GOOGLE_CLIENT_SECRET:}
 
-    # The sender of every email. MAIL_FROM must be an address your mail provider
-    # accepts as a sender (for Amazon SES: a verified address or domain).
-    mail:
-        from: ${MAIL_FROM}
-        from-name: AuthCore
-
-    # How emails go out. queue (the default): they're written to the outbox table and
-    # published to RabbitMQ, where the notification service (notification-service/) sends
-    # them. It needs NOTIFICATION_PAYLOAD_KEY, the same as the notification service's:
-    # base64, exactly 32 bytes (openssl rand -base64 32). local: this app sends them over
-    # SMTP itself, without RabbitMQ or the notification service.
+    # Emails: written to the outbox table, published to RabbitMQ, and sent by the
+    # notification service (notification-service/), which has the templates, the sender and
+    # the mail server. NOTIFICATION_PAYLOAD_KEY encrypts the codes and links in each message:
+    # the same as the notification service's, base64, exactly 32 bytes (openssl rand -base64 32).
     notifications:
-        mode: ${NOTIFICATIONS_MODE:queue}
         payload-key: ${NOTIFICATION_PAYLOAD_KEY:}
         # How often the relay publishes the outbox, in milliseconds.
         relay-interval-ms: 1000

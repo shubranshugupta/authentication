@@ -3,7 +3,6 @@ package com.authcore.auth.notification;
 import java.time.Duration;
 import java.time.Instant;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,7 +12,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Keeps the outbox small and watched (queue mode):
+ * Keeps the outbox small and watched:
  * <ul>
  * <li>deletes published messages after 7 days, with the other cleanups
  * ({@code auth.cleanup.cron});</li>
@@ -26,7 +25,6 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
 public class OutboxCleanup {
     static final Duration KEEP_PUBLISHED = Duration.ofDays(7);
     static final Duration TOO_OLD = Duration.ofHours(1);

@@ -13,7 +13,6 @@ import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -23,7 +22,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Publishes the outbox's messages to RabbitMQ (queue mode), every second.
+ * Publishes the outbox's messages to RabbitMQ, every second.
  *
  * <ul>
  * <li>Takes the oldest unpublished rows, locked with "skip locked": several servers can run
@@ -40,7 +39,6 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
 public class OutboxRelay {
     static final int BATCH = 100;
     private static final long CONFIRM_WAIT_SECONDS = 10;

@@ -9,7 +9,6 @@ import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.MockMvcBuilderCustomizer;
@@ -53,10 +52,9 @@ public class TestcontainersConfiguration {
         return new GenericContainer<>(DockerImageName.parse("redis:7.4-alpine")).withExposedPorts(6379);
     }
 
-    /** NOTIFICATIONS_MODE=queue: the outbox's relay publishes to it. */
+    /** The outbox's relay publishes the emails to it. */
     @Bean
     @ServiceConnection
-    @ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
     RabbitMQContainer rabbitMqContainer() {
         return new RabbitMQContainer(DockerImageName.parse("rabbitmq:4-management-alpine"));
     }
@@ -66,7 +64,6 @@ public class TestcontainersConfiguration {
      * messages are routed somewhere, as in production. Nothing reads it here.
      */
     @Bean
-    @ConditionalOnProperty(prefix = "auth.notifications", name = "mode", havingValue = "queue", matchIfMissing = true)
     Declarables notificationServiceQueue() {
         Queue email = QueueBuilder.durable(NOTIFICATION_QUEUE)
                 .deadLetterExchange("").deadLetterRoutingKey(NOTIFICATION_QUEUE + ".dlq").build();

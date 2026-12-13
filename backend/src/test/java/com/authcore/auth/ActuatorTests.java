@@ -16,9 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.authcore.auth.support.TestcontainersConfiguration;
 
@@ -42,9 +40,6 @@ class ActuatorTests {
     @Autowired
     private HealthEndpointGroups healthGroups;
 
-    /** Like in IntegrationTest: the test profile has no mail server. */
-    @MockitoBean
-    private JavaMailSender mailSender;
 
     @Test
     void livenessAndReadinessAreUpOnTheManagementPort() throws Exception {

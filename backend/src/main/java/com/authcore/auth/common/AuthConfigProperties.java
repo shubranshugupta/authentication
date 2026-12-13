@@ -66,8 +66,6 @@ public class AuthConfigProperties {
     }
 
     @Valid
-    private MailConfigProperties mail = new MailConfigProperties();
-    @Valid
     private CookieConfigProperties cookie = new CookieConfigProperties();
     @Valid
     private TotpConfigProperties totp = new TotpConfigProperties();
@@ -203,49 +201,23 @@ public class AuthConfigProperties {
     }
 
     /**
-     * The sender of every email. Kept separate from the SMTP login, because most
-     * providers (Amazon SES included) don't use an email address as the username.
-     * Validated at startup, so an unset MAIL_FROM stops the app instead of failing
-     * on the first email.
-     */
-    @Data
-    @NoArgsConstructor
-    public static class MailConfigProperties {
-        @NotBlank
-        @Email
-        private String from;
-
-        @NotBlank
-        private String fromName;
-    }
-
-    /**
-     * How emails go out (NOTIFICATIONS_MODE). {@code local}: this app sends them over SMTP
-     * itself (EmailListener). {@code queue}: they're written to the outbox table, and the
-     * OutboxRelay publishes them to RabbitMQ for the notification service. Both work the same
-     * for the rest of the app, which only publishes EmailRequested.
+     * Emails go out through the notification service: written to the outbox (OutboxWriter)
+     * and published to RabbitMQ (OutboxRelay). The rest of the app only publishes
+     * EmailRequested.
      */
     @Data
     @NoArgsConstructor
     public static class NotificationsConfigProperties {
-        public enum Mode {
-            LOCAL, QUEUE
-        }
-
-        private Mode mode = Mode.QUEUE;
-
         /**
          * NOTIFICATION_PAYLOAD_KEY: base64, exactly 32 bytes, the same as the notification
-         * service's. Encrypts the template's values in each message. Only used in queue mode.
+         * service's. Encrypts the template's values (codes, links) in each message.
          */
         @ToString.Exclude
         private String payloadKey;
 
         @AssertTrue(message = "auth.notifications.payload-key (NOTIFICATION_PAYLOAD_KEY) must be base64 of exactly "
-                + "32 bytes when auth.notifications.mode is queue. Generate one with: openssl rand -base64 32")
+                + "32 bytes, the same as the notification service's. Generate one with: openssl rand -base64 32")
         public boolean isPayloadKeyValid() {
-            if (mode != Mode.QUEUE)
-                return true;
             try {
                 return payloadKey != null && Decoders.BASE64.decode(payloadKey.strip()).length == 32;
             } catch (DecodingException e) {

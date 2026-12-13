@@ -46,38 +46,6 @@ jobs:
           path: backend/target/surefire-reports/
           retention-days: 7
 
-  # The same tests, with the backend sending emails over SMTP itself (NOTIFICATIONS_MODE=local)
-  # instead of through the outbox and RabbitMQ, the default.
-  test-local:
-    name: Build and test (local mode)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      NOTIFICATIONS_MODE: local
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-          cache-dependency-path: backend/pom.xml
-
-      - name: Build and run the tests
-        run: ./mvnw -B verify
-
-      - name: Keep the test reports of a failed run
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-reports-local
-          path: backend/target/surefire-reports/
-          retention-days: 7
-
   notification:
     name: Notification service
     runs-on: ubuntu-latest

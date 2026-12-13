@@ -22,7 +22,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.authcore.auth.support.IntegrationTest;
 
-import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.Cookie;
 
 /**
@@ -212,7 +211,7 @@ class SecurityEmailTests extends IntegrationTest {
                 .content("{\"currentPassword\": \"%s\", \"newPassword\": \"%s\"}".formatted(PASSWORD, NEW_PASSWORD)))
                 .andExpect(status().isOk());
 
-        MimeMessage message = awaitEmail(email, CHANGED);
+        SentEmail message = awaitEmail(email, CHANGED);
         assertThat(htmlBody(message)).contains("198.51.100.4", "Laptop browser", "Forgot password")
                 .doesNotContain(PASSWORD, NEW_PASSWORD);
         assertQuietly(email, CHANGED, 1);
