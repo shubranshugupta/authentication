@@ -64,6 +64,10 @@ services:
   # queues and dead letters: http://localhost:15672 (guest / guest).
   rabbitmq:
     image: rabbitmq:4-management-alpine
+    volumes:
+      # Adds the shovel plugin, to move dead letters back (notification-service/RUNBOOK.md),
+      # and Prometheus metrics.
+      - ./deploy/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
     ports:
       - "127.0.0.1:5672:5672"     # AMQP
       - "127.0.0.1:15672:15672"   # web UI

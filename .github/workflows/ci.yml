@@ -46,6 +46,20 @@ jobs:
           path: backend/target/surefire-reports/
           retention-days: 7
 
+  # The Prometheus alert rules (deploy/prometheus): valid, and each fires when it should.
+  alerts:
+    name: Alert rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the rules and run their tests
+        working-directory: deploy/prometheus
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w --entrypoint promtool prom/prometheus:v3.17.0 check rules alerts.yml
+          docker run --rm -v "$PWD:/w" -w /w --entrypoint promtool prom/prometheus:v3.17.0 test rules alerts_test.yml
+
   notification:
     name: Notification service
     runs-on: ubuntu-latest

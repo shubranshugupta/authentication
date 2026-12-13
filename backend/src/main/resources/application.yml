@@ -51,6 +51,8 @@ spring:
     # (the host and login are set per profile). The relay waits for RabbitMQ to confirm each
     # message, and wants it back if no queue takes it (mandatory).
     rabbitmq:
+        # deploy/rabbitmq/setup.sh makes one, "authcore", for production.
+        virtual-host: ${RABBITMQ_VIRTUAL_HOST:/}
         connection-timeout: 5s
         publisher-confirm-type: correlated
         publisher-returns: true

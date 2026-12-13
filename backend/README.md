@@ -165,7 +165,8 @@ Every setting is an environment variable. In development, the app also reads `en
 | **Email** | | |
 | `NOTIFICATION_PAYLOAD_KEY` | a built-in key in dev; none in prod | Encrypts the codes and links in each email message. Base64, exactly 32 bytes, the same as the [notification service](../notification-service/)'s. **Required** in prod. |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT` | `localhost`, `5672` (dev); in prod `5671` with TLS | The broker the emails go through. `RABBITMQ_HOST` is **required** in prod. |
-| `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `RABBITMQ_SSL_ENABLED` | `guest` (dev); TLS on in prod | The login is **required** in prod. |
+| `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `RABBITMQ_SSL_ENABLED` | `guest` (dev); TLS on in prod | The login is **required** in prod: `authcore-api`, from [`deploy/rabbitmq/setup.sh`](../deploy/README.md). |
+| `RABBITMQ_VIRTUAL_HOST` | `/` | `authcore` in production. |
 | **The web app** | | |
 | `FRONTEND_URL` | `http://localhost:3000` (dev) | Where the links in emails point to. **Required** in prod. |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | The browser apps allowed to call the API: exact origins, comma-separated, never `*`. |
@@ -438,7 +439,7 @@ The web app's image is described in the [frontend README](../frontend/README.md#
 - **Keep the management port (8081) internal.** It needs no login. Don't route it through your reverse proxy.
 - **Behind a reverse proxy, set `FORWARD_HEADERS_STRATEGY=native`.** Otherwise every user shares the proxy's IP address, and so its rate limits. Without a proxy, keep `none`, or clients could fake their address.
 - **Web app on a different domain** from the API: set `AUTH_COOKIE_SAME_SITE=None` (this needs HTTPS), and list the app's origin in `CORS_ALLOWED_ORIGINS`.
-- **Email:** run the notification service and RabbitMQ next to this app (its image is published with this one), with the **same new** `NOTIFICATION_PAYLOAD_KEY` on both, and alert on `authcore_outbox_oldest_seconds`. `FRONTEND_URL` must be a URL your users can open: the links in the emails point there.
+- **Email:** run the notification service and RabbitMQ next to this app (its image is published with this one), with the **same new** `NOTIFICATION_PAYLOAD_KEY` on both. Set up RabbitMQ's users and TLS, and load the alert rules, as [deploy/README.md](../deploy/README.md) explains. `FRONTEND_URL` must be a URL your users can open: the links in the emails point there.
 - **Don't roll back past the Argon2id upgrade.** Older versions can't read the new password hashes.
 
 ### Health checks and metrics

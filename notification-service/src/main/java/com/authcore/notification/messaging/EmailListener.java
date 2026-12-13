@@ -161,6 +161,10 @@ public class EmailListener {
         if (reason != null) {
             copy.getMessageProperties().setHeader(ERROR, reason);
             copy.getMessageProperties().setHeader(FAILED_AT, Instant.now().toString());
+        } else {
+            // A retry: a dead letter that was moved back starts afresh (attempt()).
+            copy.getMessageProperties().getHeaders().remove(ERROR);
+            copy.getMessageProperties().getHeaders().remove(FAILED_AT);
         }
         try {
             rabbit.invoke(operations -> {
@@ -176,7 +180,14 @@ public class EmailListener {
         }
     }
 
+    /**
+     * Which try this is. A message with {@code x-error} is a dead letter an operator moved back
+     * to notifications.email once its cause was fixed (RUNBOOK.md): it gets all its tries
+     * again, instead of going straight back after one more temporary failure.
+     */
     private static int attempt(Message message) {
+        if (message.getMessageProperties().getHeader(ERROR) != null)
+            return 1;
         return message.getMessageProperties().getHeader(ATTEMPT) instanceof Number number
                 ? Math.max(1, number.intValue()) : 1;
     }

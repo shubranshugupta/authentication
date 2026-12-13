@@ -6,6 +6,8 @@ spring:
         default: dev
 
     rabbitmq:
+        # deploy/rabbitmq/setup.sh makes one, "authcore", for production.
+        virtual-host: ${RABBITMQ_VIRTUAL_HOST:/}
         # A message is acknowledged by hand (EmailListener), only once it was sent or moved.
         listener:
             simple:

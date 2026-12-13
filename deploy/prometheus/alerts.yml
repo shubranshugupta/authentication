@@ -1,0 +1,62 @@
+# Prometheus alert rules for AuthCore's emails. What to do when one fires:
+# notification-service/RUNBOOK.md, under the alert's name.
+#
+# They expect two scrape jobs, on the services' management ports (keep those internal):
+#   - job_name: authcore-api             metrics_path: /actuator/prometheus   (port 8081)
+#   - job_name: authcore-notification    metrics_path: /actuator/prometheus   (port 8082)
+#
+# Tested with promtool (alerts_test.yml); CI runs: promtool test rules alerts_test.yml
+groups:
+  - name: authcore-emails
+    rules:
+      # The outbox's oldest email has waited more than 5 minutes: RabbitMQ is down or refuses
+      # the backend, or the notification service hasn't declared its queue.
+      - alert: AuthCoreEmailsStuckInOutbox
+        expr: max(authcore_outbox_oldest_seconds) > 300
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Emails have waited in the outbox for more than 5 minutes
+          runbook: notification-service/RUNBOOK.md#authcoreemailsstuckinoutbox
+
+      # The relay keeps failing to publish to RabbitMQ (each failure is tried again).
+      - alert: AuthCoreOutboxPublishFailing
+        expr: sum(increase(authcore_outbox_published_total{outcome="failed"}[5m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: The backend has failed to publish emails to RabbitMQ for 10 minutes
+          runbook: notification-service/RUNBOOK.md#authcoreoutboxpublishfailing
+
+      # An email couldn't be sent and went to the dead-letter queue: someone didn't get a
+      # code or a link. At once: every one of them matters.
+      - alert: NotificationEmailDeadLettered
+        expr: sum by (template) (increase(notification_emails_total{outcome="dead"}[15m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: An email went to the dead-letter queue
+          runbook: notification-service/RUNBOOK.md#notificationemaildeadlettered
+
+      # Emails keep being retried: the mail server is down, slow or refusing logins. They're
+      # not lost yet; after about 11 minutes each goes to the dead-letter queue.
+      - alert: NotificationEmailsRetrying
+        expr: sum(increase(notification_emails_total{outcome="retried"}[5m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Emails have been retried for 10 minutes
+          runbook: notification-service/RUNBOOK.md#notificationemailsretrying
+
+      # Without the notification service no email goes out (they wait in the queue).
+      - alert: NotificationServiceDown
+        expr: up{job="authcore-notification"} == 0 or absent(up{job="authcore-notification"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: The notification service is down; no email is sent
+          runbook: notification-service/RUNBOOK.md#notificationservicedown
