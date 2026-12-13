@@ -177,6 +177,26 @@ class EmailDeliveryTests {
         assertThat(emailsTo(to)).isEmpty();
     }
 
+    /** RUNBOOK.md: a dead letter moved back to the queue, as RabbitMQ's shovel does, headers and all. */
+    @Test
+    void aDeadLetterMovedBackGetsAllItsTriesAgain() throws Exception {
+        doThrow(new MailSendException("Mail server connection failed")).when(mailSender).send(any(MimeMessage.class));
+        String to = address();
+        // A template of its own: the counters are shared by the tests in this class.
+        publish(to, "Your AuthCore password was changed", "security_alert_email", values("13572468"));
+        Message dead = awaitDeadLetter();
+        assertThat(dead.getMessageProperties().<Integer>getHeader("x-attempt")).isEqualTo(4);
+
+        // The mail server is back, but fails once more right away.
+        doThrow(new MailSendException("Mail server connection failed")).doCallRealMethod()
+                .when(mailSender).send(any(MimeMessage.class));
+        rabbit.send("", RabbitConfig.EMAIL_QUEUE, dead);
+
+        // Retried, not straight back to the dead-letter queue: it arrives.
+        awaitEmail(to);
+        assertThat(rabbit.receive(RabbitConfig.DEAD_LETTER_QUEUE, 1_000)).isNull();
+    }
+
     // ---- never sent: straight to the dead-letter queue -----------------------------------
 
     @Test
