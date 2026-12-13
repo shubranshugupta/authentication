@@ -1,0 +1,12 @@
+{
+  "to": "jane@example.com",
+  "subject": "Verify Email",
+  "template": "verify_registration_email",
+  "values": {
+    "firstName": "Jane",
+    "lastName": "Doe",
+    "frontendUrl": "https://app.example.com/",
+    "token": "https://app.example.com/verify-email?token=sample-token-0123456789",
+    "validFor": "24 hours"
+  }
+}

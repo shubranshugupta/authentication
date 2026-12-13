@@ -1,0 +1,16 @@
+{
+  "to": "jane@example.com",
+  "subject": "Your AuthCore password was changed",
+  "template": "security_alert_email",
+  "values": {
+    "firstName": "Jane",
+    "lastName": "Doe",
+    "frontendUrl": "https://app.example.com/",
+    "heading": "Your password was changed",
+    "message": "The password of your AuthCore account was just changed.",
+    "advice": "If this wasn't you, reset your password now.",
+    "when": "13 December 2026, 10:15 UTC",
+    "ip": "203.0.113.7",
+    "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0"
+  }
+}

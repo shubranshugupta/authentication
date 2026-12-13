@@ -1,0 +1,16 @@
+{
+  "to": "jane@example.com",
+  "subject": "Your AuthCore email was changed",
+  "template": "email_changed_email",
+  "values": {
+    "firstName": "Jane",
+    "lastName": "Doe",
+    "frontendUrl": "https://app.example.com/",
+    "token": "https://app.example.com/undo-email-change?token=sample-token-0123456789",
+    "validFor": "7 days",
+    "newEmail": "jane.new@example.com",
+    "when": "13 December 2026, 10:15 UTC",
+    "ip": "203.0.113.7",
+    "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0"
+  }
+}

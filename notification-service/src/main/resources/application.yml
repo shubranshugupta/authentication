@@ -1,0 +1,73 @@
+# Settings for every profile. dev (the default) and prod add the connections.
+spring:
+    application:
+        name: notification
+    profiles:
+        default: dev
+
+    rabbitmq:
+        # A message is acknowledged by hand (EmailListener), only once it was sent or moved.
+        listener:
+            simple:
+                acknowledge-mode: manual
+                prefetch: 10
+                concurrency: 2
+                max-concurrency: 4
+                # A message that throws out of the listener goes to the dead-letter queue
+                # (its arguments), not back to the front of the queue in a loop.
+                default-requeue-rejected: false
+        # Moving a message to a retry or dead-letter queue waits for RabbitMQ's confirm.
+        publisher-confirm-type: simple
+
+    data:
+        redis:
+            connect-timeout: 2s
+            timeout: 2s
+
+    mail:
+        properties:
+            mail:
+                smtp:
+                    auth: true
+                    starttls:
+                        enable: true
+                    # JavaMail waits forever by default. Values in milliseconds.
+                    connectiontimeout: 5000
+                    timeout: 5000
+                    writetimeout: 5000
+
+server:
+    # No API of its own: this port only serves the health checks and metrics below. Keep it
+    # inside your network.
+    port: ${MANAGEMENT_PORT:8082}
+
+management:
+    endpoints:
+        web:
+            exposure:
+                include: health, info, prometheus
+    endpoint:
+        health:
+            probes:
+                enabled: true
+            show-components: always
+            group:
+                readiness:
+                    # Without RabbitMQ there's nothing to do; without Redis, repeats can't
+                    # be recognized. SMTP isn't here: while it's down, messages wait in the
+                    # retry queues, and nothing gains from this service being "not ready".
+                    include: readinessState, rabbit, redis
+        # Connects to the mail server at every check; SMTP outages show in the metrics
+        # (notification_emails_total{outcome="retried"}) instead.
+        mail:
+            enabled: false
+
+notification:
+    payload-key: ${NOTIFICATION_PAYLOAD_KEY}
+    mail:
+        from: ${MAIL_FROM}
+        from-name: ${MAIL_FROM_NAME:AuthCore}
+    # After a temporary failure: try again after 10 seconds, then 1 minute, then 10 minutes;
+    # then the dead-letter queue.
+    retry-delays: ${NOTIFICATION_RETRY_DELAYS:10s,1m,10m}
+    sent-ids-kept: 7d
