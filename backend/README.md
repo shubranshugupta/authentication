@@ -18,7 +18,7 @@ This folder is the backend: an API only. The web app that uses it is next to it,
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
-- [Sending real email](#sending-real-email)
+- [Emails](#emails)
 - [How it works](#how-it-works)
 - [API reference](#api-reference)
 - [Running in production](#running-in-production)
@@ -163,13 +163,9 @@ Every setting is an environment variable. In development, the app also reads `en
 | `TOTP_ENCRYPTION_KEY` | none | **Required.** Encrypts the two-factor secrets: base64, exactly 32 bytes. If it changes or is lost, everyone's two-factor codes stop working. |
 | `JWT_ISSUER`, `JWT_AUDIENCE` | `authcore` | The tokens' `iss` and `aud` claims. Tokens with other values are refused. |
 | **Email** | | |
-| `NOTIFICATIONS_MODE` | `queue` | `queue`: the app publishes emails to RabbitMQ, and the [notification service](../notification-service/) sends them. `local`: the app sends them over SMTP itself. See [Emails through the notification service](#emails-through-the-notification-service). |
-| `NOTIFICATION_PAYLOAD_KEY` | a built-in key in dev; none in prod | Queue mode: encrypts the codes and links in each message. Base64, exactly 32 bytes, the same as the notification service's. **Required** in queue mode in prod. |
-| `RABBITMQ_HOST`, `RABBITMQ_PORT` | `localhost`, `5672` (dev); in prod `5671` with TLS | Queue mode: the broker. `RABBITMQ_HOST` is **required** in queue mode in prod. |
-| `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `RABBITMQ_SSL_ENABLED` | `guest` (dev); TLS on in prod | **Required** in queue mode in prod. |
-| `MAIL_FROM` | `noreply@authcore.local` (dev) | The sender's address. **Required** in prod (for now, in both modes). |
-| `MAIL_HOST`, `MAIL_PORT` | Mailpit: `localhost`, `1025` (dev); port `587` in prod | Local mode only: the SMTP server. `MAIL_HOST` is **required** in local mode in prod. In queue mode, the notification service has these settings. |
-| `MAIL_USERNAME`, `MAIL_PASSWORD` | `dev` (dev) | Local mode only: the SMTP login. **Required** in local mode in prod. |
+| `NOTIFICATION_PAYLOAD_KEY` | a built-in key in dev; none in prod | Encrypts the codes and links in each email message. Base64, exactly 32 bytes, the same as the [notification service](../notification-service/)'s. **Required** in prod. |
+| `RABBITMQ_HOST`, `RABBITMQ_PORT` | `localhost`, `5672` (dev); in prod `5671` with TLS | The broker the emails go through. `RABBITMQ_HOST` is **required** in prod. |
+| `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `RABBITMQ_SSL_ENABLED` | `guest` (dev); TLS on in prod | The login is **required** in prod. |
 | **The web app** | | |
 | `FRONTEND_URL` | `http://localhost:3000` (dev) | Where the links in emails point to. **Required** in prod. |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | The browser apps allowed to call the API: exact origins, comma-separated, never `*`. |
@@ -186,45 +182,17 @@ Every setting is an environment variable. In development, the app also reads `en
 | `API_DOCS_ENABLED` | `true`; `false` in prod | `/v3/api-docs` and Swagger UI. |
 | `CLEANUP_CRON` | `0 7 * * * *`, hourly | When expired sessions, tokens and old devices are deleted. |
 
-## Sending real email
+## Emails
 
-In development, every email goes to Mailpit. To deliver real emails, point the sender at any SMTP server by setting `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_FROM`, then restart it. **The sender is the notification service** (by default: set them in `notification-service/env.properties`, or its environment), or this app with `NOTIFICATIONS_MODE=local`.
-
-**Gmail** is the easiest for development and small projects:
-
-1. Turn on 2-Step Verification for the Google account, then create an [App Password](https://support.google.com/accounts/answer/185833) (Google Account → Security → App passwords). Your normal password won't work.
-2. Set:
-   ```properties
-   MAIL_HOST=smtp.gmail.com
-   MAIL_PORT=587
-   MAIL_USERNAME=you@gmail.com
-   MAIL_PASSWORD=<the 16-letter App Password, without spaces>
-   MAIL_FROM=you@gmail.com
-   ```
-3. Gmail sends to any address, up to about 500 emails a day.
-
-For test accounts, use aliases of your own address: `you+test1@gmail.com` and `you+test2@gmail.com` are different accounts to AuthCore, but they all arrive in your inbox. This avoids emailing strangers and bounces from made-up addresses.
-
-**Amazon SES**, for real volume, also works over SMTP:
-
-1. In the SES console, verify a sender: an address, or better, your own domain with the **DKIM**, **SPF** and **DMARC** records SES shows.
-2. New SES accounts are in a **sandbox** that only sends to verified addresses. Request production access to email anyone.
-3. Create **SMTP credentials** (SES → SMTP settings). They're not your AWS access keys.
-4. Set `MAIL_HOST=email-smtp.<region>.amazonaws.com`, `MAIL_PORT=587`, the SMTP credentials as `MAIL_USERNAME` and `MAIL_PASSWORD`, and `MAIL_FROM` to the verified address.
-
-The notification service retries a failed email for about 11 minutes, then moves it to its dead-letter queue (see its [README](../notification-service/README.md)). In local mode, this app retries 3 times; `authcore_emails_total{outcome="failed"}` counts the ones that still failed, and the log says why.
-
-### Emails through the notification service
-
-By default (`NOTIFICATIONS_MODE=queue`), the app doesn't send emails itself. The [notification service](../notification-service/) sends them:
+This app doesn't send emails itself: the [notification service](../notification-service/) does.
 
 1. **The outbox.** Every email the app asks for is written to the `outbox_messages` table in the same transaction as the change that caused it. So an email goes out if and only if that change was saved, even if the app stops right after. The codes and links in it are encrypted with `NOTIFICATION_PAYLOAD_KEY`.
 2. **The relay.** Every second, the relay publishes waiting rows to RabbitMQ (exchange `authcore.notifications`). It marks a row published only once RabbitMQ confirms it and has a queue to put it in. Several servers can run it at once.
-3. **The notification service** takes the messages from its queue, renders them and sends them. It skips repeats and tries again when the mail server is down.
+3. **The notification service** takes the messages from its queue, renders them from its templates, and sends them over SMTP. It skips repeats, and tries again while the mail server is down.
 
 **While RabbitMQ is down,** or before the notification service has created its queue, emails wait in the outbox and the app keeps working. Watch `authcore_outbox_oldest_seconds`; the log also reports emails that have waited more than an hour. Published rows are deleted after 7 days.
 
-`docker compose up -d` starts RabbitMQ and the notification service for development. To have this app send the emails itself instead, without either of them, set `NOTIFICATIONS_MODE=local`.
+**The look of the emails, the sender, and the mail server** (Mailpit in development; Gmail or Amazon SES for real emails) are all the notification service's: see [its README](../notification-service/README.md#sending-real-email). `docker compose up -d` starts it, with RabbitMQ, for development.
 
 ## How it works
 
@@ -470,7 +438,7 @@ The web app's image is described in the [frontend README](../frontend/README.md#
 - **Keep the management port (8081) internal.** It needs no login. Don't route it through your reverse proxy.
 - **Behind a reverse proxy, set `FORWARD_HEADERS_STRATEGY=native`.** Otherwise every user shares the proxy's IP address, and so its rate limits. Without a proxy, keep `none`, or clients could fake their address.
 - **Web app on a different domain** from the API: set `AUTH_COOKIE_SAME_SITE=None` (this needs HTTPS), and list the app's origin in `CORS_ALLOWED_ORIGINS`.
-- **Email:** run the notification service and RabbitMQ next to this app (its image is published with this one), with the **same new** `NOTIFICATION_PAYLOAD_KEY` on both, and alert on `authcore_outbox_oldest_seconds`. Or set `NOTIFICATIONS_MODE=local` to send from this app. Either way, mail must use TLS (STARTTLS on port 587), and `FRONTEND_URL` must be a URL your users can open.
+- **Email:** run the notification service and RabbitMQ next to this app (its image is published with this one), with the **same new** `NOTIFICATION_PAYLOAD_KEY` on both, and alert on `authcore_outbox_oldest_seconds`. `FRONTEND_URL` must be a URL your users can open: the links in the emails point there.
 - **Don't roll back past the Argon2id upgrade.** Older versions can't read the new password hashes.
 
 ### Health checks and metrics
@@ -491,10 +459,9 @@ Besides the usual JVM, HTTP and connection-pool metrics:
 | `authcore_audit_events_total{event, reason}` | every audit event, e.g. `event="LOGIN_FAILED", reason="WRONG_PASSWORD"` |
 | `authcore_rate_limit_refused_total{limit}` | requests refused by a rate limit |
 | `authcore_rate_limit_redis_failures_total` | Redis errors. Each one switches rate limits off for a few seconds, so alert on it. |
-| `authcore_emails_total{template, outcome}` | emails sent, or failed after 3 tries (local mode) |
-| `authcore_outbox_pending` | queue mode: emails in the outbox not yet published to RabbitMQ |
-| `authcore_outbox_oldest_seconds` | queue mode: how long the oldest of them has waited. Alert when it stays above a few minutes. |
-| `authcore_outbox_published_total{outcome}` | queue mode: publishes to RabbitMQ that were confirmed (`published`) or will be tried again (`failed`) |
+| `authcore_outbox_pending` | emails in the outbox not yet published to RabbitMQ |
+| `authcore_outbox_oldest_seconds` | how long the oldest of them has waited. Alert when it stays above a few minutes. |
+| `authcore_outbox_published_total{outcome}` | publishes to RabbitMQ that were confirmed (`published`) or will be tried again (`failed`) |
 
 ### Logs
 
@@ -515,7 +482,7 @@ Every hour (`CLEANUP_CRON`), a job deletes:
 - used refresh tokens older than 7 days;
 - expired codes and links;
 - devices not seen for 90 days;
-- in queue mode, outbox messages published more than 7 days ago.
+- outbox messages published more than 7 days ago.
 
 Several servers can run it at the same time.
 
@@ -529,7 +496,7 @@ Several servers can run it at the same time.
 
 The integration tests start real MySQL and Redis containers with [Testcontainers](https://testcontainers.com), so Docker must be running. They don't need `env.properties`, and they never send real emails.
 
-By default the tests run in queue mode, with a RabbitMQ container, and read the emails from the outbox. `NOTIFICATIONS_MODE=local ./mvnw verify` runs the same tests with this app sending the emails itself. CI runs both. GitHub Actions runs them on every pull request and every push to `main`, and also builds the Docker image. CodeQL scans the code, and Dependabot proposes dependency updates.
+They also start RabbitMQ, and read the emails from the outbox, rendered with the notification service's own templates. Nothing is sent. GitHub Actions runs them on every pull request and every push to `main`, and also builds the Docker image. CodeQL scans the code, and Dependabot proposes dependency updates.
 
 ### Database migrations
 

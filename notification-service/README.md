@@ -4,7 +4,7 @@ Sends the emails that AuthCore's auth service ([`../backend`](../backend/)) asks
 
 It has no API of its own: only health checks and metrics, on port 8082.
 
-> **Status:** the auth service publishes all its emails here, by default (`NOTIFICATIONS_MODE=queue`, see the [backend README](../backend/README.md#emails-through-the-notification-service)). With `NOTIFICATIONS_MODE=local` it sends them itself instead.
+This is the only place AuthCore sends email from: the auth service publishes every email here (see the [backend README](../backend/README.md#emails)), and has no SMTP code of its own.
 
 ## How a message is handled
 
@@ -91,6 +91,38 @@ docker compose --env-file backend/env.properties up -d    # from the repository'
 With `--profile app`, compose builds and runs this service too, next to the API.
 
 Health: http://localhost:8082/actuator/health. Metrics: http://localhost:8082/actuator/prometheus.
+
+## Sending real email
+
+In development, every email goes to Mailpit (http://localhost:8025). To deliver real ones, point this service at an SMTP server with `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_FROM`:
+- **Running it yourself** (`./mvnw spring-boot:run`): in `notification-service/env.properties`.
+- **From `docker compose`:** in the env file you pass with `--env-file` (e.g. `backend/env.properties`). Without them, compose sends to Mailpit.
+
+Then restart it.
+
+**Gmail** is the easiest for development and small projects:
+
+1. Turn on 2-Step Verification for the Google account, then create an [App Password](https://support.google.com/accounts/answer/185833) (Google Account → Security → App passwords). Your normal password won't work.
+2. Set:
+   ```properties
+   MAIL_HOST=smtp.gmail.com
+   MAIL_PORT=587
+   MAIL_USERNAME=you@gmail.com
+   MAIL_PASSWORD=<the 16-letter App Password, without spaces>
+   MAIL_FROM=you@gmail.com
+   ```
+3. Gmail sends to any address, up to about 500 emails a day.
+
+For test accounts, use aliases of your own address: `you+test1@gmail.com` and `you+test2@gmail.com` are different accounts to AuthCore, but they all arrive in your inbox. This avoids emailing strangers and bounces from made-up addresses.
+
+**Amazon SES**, for real volume, also works over SMTP:
+
+1. In the SES console, verify a sender: an address, or better, your own domain with the **DKIM**, **SPF** and **DMARC** records SES shows.
+2. New SES accounts are in a **sandbox** that only sends to verified addresses. Request production access to email anyone.
+3. Create **SMTP credentials** (SES → SMTP settings). They're not your AWS access keys.
+4. Set `MAIL_HOST=email-smtp.<region>.amazonaws.com`, `MAIL_PORT=587`, the SMTP credentials as `MAIL_USERNAME` and `MAIL_PASSWORD`, and `MAIL_FROM` to the verified address.
+
+In prod, mail must use TLS (STARTTLS on port 587).
 
 ## Settings
 
