@@ -46,14 +46,14 @@ jobs:
           path: backend/target/surefire-reports/
           retention-days: 7
 
-  # The same tests, with emails going through the outbox and RabbitMQ (NOTIFICATIONS_MODE=queue)
-  # instead of the backend's own SMTP sender. The tests read the emails from the outbox then.
-  test-queue:
-    name: Build and test (queue mode)
+  # The same tests, with the backend sending emails over SMTP itself (NOTIFICATIONS_MODE=local)
+  # instead of through the outbox and RabbitMQ, the default.
+  test-local:
+    name: Build and test (local mode)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      NOTIFICATIONS_MODE: queue
+      NOTIFICATIONS_MODE: local
     defaults:
       run:
         working-directory: backend
@@ -74,7 +74,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-reports-queue
+          name: test-reports-local
           path: backend/target/surefire-reports/
           retention-days: 7
 
@@ -134,7 +134,7 @@ jobs:
   e2e:
     name: End-to-end
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       # A listed email registers as an admin, so the tests can check the admin pages too.
       AUTH_ADMIN_EMAILS: e2e-admin@example.com
@@ -165,9 +165,10 @@ jobs:
           done
 
       # The backend's own defaults match docker-compose.yml, at the repository's root: no
-      # env.properties needed.
-      - name: Start MySQL, Redis and Mailpit
-        run: docker compose up -d --wait mysql redis mailpit
+      # env.properties needed. Its emails go through RabbitMQ to the notification service
+      # (built from its Dockerfile here), which sends them to Mailpit.
+      - name: Start MySQL, Redis, Mailpit, RabbitMQ and the notification service
+        run: docker compose up -d --wait mysql redis mailpit rabbitmq notification
 
       - name: Build the backend
         working-directory: backend
@@ -194,7 +195,11 @@ jobs:
         working-directory: frontend
         run: npm run e2e
 
-      - name: Keep the report and the backend's log of a failed run
+      - name: Keep the notification service's log of a failed run
+        if: failure()
+        run: docker compose logs notification > "$RUNNER_TEMP/notification.log" 2>&1
+
+      - name: Keep the report and the logs of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -203,6 +208,7 @@ jobs:
             frontend/playwright-report/
             frontend/test-results/
             ${{ runner.temp }}/backend.log
+            ${{ runner.temp }}/notification.log
           retention-days: 7
 
   docker:
