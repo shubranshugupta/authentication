@@ -4,7 +4,7 @@ Sends the emails that AuthCore's auth service ([`../backend`](../backend/)) asks
 
 It has no API of its own: only health checks and metrics, on port 8082.
 
-> **Status:** the auth service publishes its emails here when it runs with `NOTIFICATIONS_MODE=queue` (see the [backend README](../backend/README.md#emails-through-the-notification-service)). By default (`local`) it still sends them itself.
+> **Status:** the auth service publishes all its emails here, by default (`NOTIFICATIONS_MODE=queue`, see the [backend README](../backend/README.md#emails-through-the-notification-service)). With `NOTIFICATIONS_MODE=local` it sends them itself instead.
 
 ## How a message is handled
 
@@ -79,7 +79,6 @@ One sample per template, with every value it uses, is in [`../contracts/email/`]
 You need Java 21 and Docker. From this folder:
 
 ```bash
-cp env.properties.example env.properties   # then set NOTIFICATION_PAYLOAD_KEY
 ./mvnw spring-boot:run
 ```
 
@@ -97,7 +96,7 @@ Health: http://localhost:8082/actuator/health. Metrics: http://localhost:8082/ac
 
 | Setting | Default (dev) | |
 |---|---|---|
-| `NOTIFICATION_PAYLOAD_KEY` | none, **required** | base64, exactly 32 bytes; the same as the auth service's |
+| `NOTIFICATION_PAYLOAD_KEY` | a built-in key in dev (the same as the backend's dev default); none in prod, **required** | base64, exactly 32 bytes; the same as the auth service's |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT` | `localhost`, `5672`; in prod `5671`, with TLS | |
 | `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | `guest` | **required** in prod |
 | `RABBITMQ_SSL_ENABLED` | `true` in prod | |
