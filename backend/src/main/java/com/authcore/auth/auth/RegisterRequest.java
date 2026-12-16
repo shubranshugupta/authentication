@@ -34,4 +34,7 @@ public class RegisterRequest {
     @ValidPassword
     private String password;
 
+    /** The CAPTCHA widget's token (CaptchaCheck); only needed while the CAPTCHA is on. */
+    @Size(max = 2048)
+    private String captchaToken;
 }

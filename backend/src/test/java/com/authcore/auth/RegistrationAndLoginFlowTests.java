@@ -35,7 +35,7 @@ class RegistrationAndLoginFlowTests extends IntegrationTest {
         SentEmail verificationEmail = awaitEmail(email, "Verify Email");
         assertThat(htmlBody(verificationEmail))
                 .contains("https://app.authcore.test/verify-email?token=" + verificationToken(email) + "\"")
-                .contains("cid:authcoreLogo")
+                .contains("cid:logo")
                 .contains("AuthCore");
 
         // The sender is the notification service's (its tests check it).

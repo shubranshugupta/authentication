@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
+import com.authcore.auth.common.AuthConfigProperties;
 import com.authcore.auth.common.RetryingTransaction;
 import com.authcore.auth.user.User;
 import com.authcore.auth.user.UserRepository;
@@ -26,8 +27,6 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class DeviceService {
-    /** A device not seen for this long counts as new again; the cleanup job then deletes it. */
-    public static final Duration REMEMBERED_FOR = Duration.ofDays(90);
     /** The first login of an account this young is its owner's, right after signing up. */
     static final Duration NEW_ACCOUNT = Duration.ofDays(1);
 
@@ -36,6 +35,7 @@ public class DeviceService {
     private final KnownDeviceRepository deviceRepository;
     private final UserRepository userRepository;
     private final RetryingTransaction transaction;
+    private final AuthConfigProperties properties;
 
     /**
      * The device a user just logged in from.
@@ -56,7 +56,9 @@ public class DeviceService {
     private boolean remember(User user, String hash, Instant now) {
         Optional<KnownDevice> known = deviceRepository.findByUserIdAndDeviceHash(user.getId(), hash);
         if (known.isPresent()) {
-            boolean forgotten = !known.get().getLastSeenAt().isAfter(now.minus(REMEMBERED_FOR));
+            // Not seen for auth.lifetimes.remembered-device: new again (the cleanup job deletes it).
+            boolean forgotten = !known.get().getLastSeenAt()
+                    .isAfter(now.minus(properties.getLifetimes().getRememberedDevice()));
             known.get().seen(now);
             deviceRepository.save(known.get());
             return forgotten;

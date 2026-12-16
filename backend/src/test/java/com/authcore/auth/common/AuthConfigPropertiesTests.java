@@ -2,6 +2,7 @@ package com.authcore.auth.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Set;
@@ -10,8 +11,16 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
+
 import com.authcore.auth.common.AuthConfigProperties.CookieConfigProperties;
+import com.authcore.auth.common.AuthConfigProperties.LifetimesConfigProperties;
 import com.authcore.auth.common.AuthConfigProperties.TokenConfigProperties;
+import com.authcore.auth.token.TokenPurpose;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -80,13 +89,48 @@ class AuthConfigPropertiesTests {
     }
 
     @Test
-    void expirationsMustBePositive() {
-        TokenConfigProperties token = token(base64(32));
-        token.setJwtExpiration(0);
-        token.setRefreshExpiration(-1);
-        token.setSessionExpiration(0);
+    void lifetimesMustBeLongerThanZero() {
+        LifetimesConfigProperties lifetimes = new LifetimesConfigProperties();
+        assertThat(VALIDATOR.validate(lifetimes)).isEmpty();
 
-        assertThat(VALIDATOR.validate(token)).hasSize(3);
+        lifetimes.setPasswordResetCode(Duration.ZERO);
+        assertThat(messages(VALIDATOR.validate(lifetimes)))
+                .containsExactly("every auth.lifetimes value must be longer than 0");
+        lifetimes.setPasswordResetCode(Duration.ofMinutes(-5));
+        assertThat(VALIDATOR.validate(lifetimes)).hasSize(1);
+    }
+
+    @Test
+    void aSessionCantStayUnusedLongerThanItLastsAtMost() {
+        LifetimesConfigProperties lifetimes = new LifetimesConfigProperties();
+        lifetimes.setSessionIdle(Duration.ofDays(60));
+
+        assertThat(messages(VALIDATOR.validate(lifetimes)))
+                .containsExactly("auth.lifetimes.session-idle must not be longer than auth.lifetimes.session-max");
+    }
+
+    /** The defaults in the code are application.yml's, so nothing changes if one is left out. */
+    @Test
+    void applicationYmlHasTheSameLifetimesAsTheCode() throws Exception {
+        List<PropertySource<?>> yml = new YamlPropertySourceLoader().load("application",
+                new ClassPathResource("application.yml"));
+        Binder binder = new Binder(ConfigurationPropertySources.from(yml));
+
+        LifetimesConfigProperties fromYml = binder.bind("auth.lifetimes", LifetimesConfigProperties.class).get();
+
+        assertThat(fromYml).isEqualTo(new LifetimesConfigProperties());
+        assertThat(fromYml.getVerificationLink()).isEqualTo(Duration.ofHours(24));
+    }
+
+    @Test
+    void lifetimesAreSaidAsPeopleSayThem() {
+        assertThat(TokenPurpose.inWords(Duration.ofDays(7))).isEqualTo("7 days");
+        assertThat(TokenPurpose.inWords(Duration.ofHours(48))).isEqualTo("2 days");
+        assertThat(TokenPurpose.inWords(Duration.ofHours(24))).isEqualTo("24 hours");
+        assertThat(TokenPurpose.inWords(Duration.ofHours(1))).isEqualTo("1 hour");
+        assertThat(TokenPurpose.inWords(Duration.ofMinutes(90))).isEqualTo("90 minutes");
+        assertThat(TokenPurpose.inWords(Duration.ofMinutes(1))).isEqualTo("1 minute");
+        assertThat(TokenPurpose.inWords(Duration.ofSeconds(45))).isEqualTo("45 seconds");
     }
 
     @Test
@@ -129,9 +173,6 @@ class AuthConfigPropertiesTests {
         token.setSecretKey(secretKey);
         token.setIssuer("authcore");
         token.setAudience("authcore");
-        token.setJwtExpiration(1);
-        token.setRefreshExpiration(1);
-        token.setSessionExpiration(1);
         return token;
     }
 

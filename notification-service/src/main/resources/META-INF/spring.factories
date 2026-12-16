@@ -1,2 +1,4 @@
 org.springframework.boot.EnvironmentPostProcessor=\
 com.authcore.notification.common.RequiredSettings
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+com.authcore.notification.email.BrandingFailureAnalyzer

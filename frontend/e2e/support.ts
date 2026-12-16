@@ -3,18 +3,35 @@ import { expect, type Page } from '@playwright/test'
 
 export const API_URL = process.env.E2E_API_URL ?? 'http://localhost:8080'
 export const MAILPIT_URL = process.env.E2E_MAILPIT_URL ?? 'http://localhost:8025'
-export const APP_URL = 'http://localhost:3000'
+export const APP_URL = process.env.E2E_APP_URL ?? 'http://localhost:3000'
 export const PASSWORD = 'e2e-password-12345'
+/**
+ * With the backend's CAPTCHA on: the token registering through the API sends. Cloudflare's
+ * test secret key accepts only the token its test site keys give, XXXX.DUMMY.TOKEN.XXXX.
+ */
+const CAPTCHA_TOKEN = process.env.E2E_CAPTCHA_TOKEN
 
 /** A new address for each test, so runs and parallel tests never share an account. */
 export const uniqueEmail = (label: string) =>
   `e2e-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`
 
 type MailSummary = { ID: string }
-type Mail = { Text: string }
+/** Mailpit's view of an email. */
+export type Mail = {
+  From: { Name: string; Address: string }
+  Subject: string
+  Text: string
+  HTML: string
+  Inline: { ContentID: string; ContentType: string; Size: number }[]
+}
+
+/** The newest email to `to` whose subject contains `subject`, as text. */
+export async function latestEmail(to: string, subject: string): Promise<string> {
+  return (await latestMail(to, subject)).Text
+}
 
 /** The newest email to `to` whose subject contains `subject`, waiting up to 15 s for it. */
-export async function latestEmail(to: string, subject: string): Promise<string> {
+export async function latestMail(to: string, subject: string): Promise<Mail> {
   const query = encodeURIComponent(`to:"${to}" subject:"${subject}"`)
   let found: MailSummary | undefined
   await expect
@@ -27,8 +44,7 @@ export async function latestEmail(to: string, subject: string): Promise<string> 
       { message: `an email to ${to} about "${subject}"`, timeout: 15_000 },
     )
     .toBeTruthy()
-  const mail = (await (await fetch(`${MAILPIT_URL}/api/v1/message/${found!.ID}`)).json()) as Mail
-  return mail.Text
+  return (await (await fetch(`${MAILPIT_URL}/api/v1/message/${found!.ID}`)).json()) as Mail
 }
 
 /** The 8-digit code in an email. */
@@ -56,7 +72,7 @@ async function post(path: string, body: unknown, allow: number[] = []) {
 export async function createUser(label: string, email = uniqueEmail(label)) {
   const status = await post(
     '/api/v1/auth/register',
-    { firstName: 'E2E', lastName: label, email, password: PASSWORD },
+    { firstName: 'E2E', lastName: label, email, password: PASSWORD, captchaToken: CAPTCHA_TOKEN },
     [409],
   )
   if (status === 409) return { email, password: PASSWORD }

@@ -25,3 +25,30 @@ export function formatRelative(iso: string, now: number = Date.now()): string {
   }
   return 'just now'
 }
+
+const ISO_DURATION = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/
+
+/** "PT15M" → 900; null for anything else than days, hours, minutes and seconds. */
+export function parseDuration(iso: string): number | null {
+  const match = ISO_DURATION.exec(iso)
+  if (!match || iso === 'P' || iso.endsWith('T')) return null
+  const [days = 0, hours = 0, minutes = 0, seconds = 0] = match.slice(1).map((part) => Number(part ?? 0))
+  return Math.round(days * 86400 + hours * 3600 + minutes * 60 + seconds)
+}
+
+/**
+ * "PT15M" → "15 minutes", "PT24H" → "24 hours", "P7D" → "7 days", "PT1H30M" → "90 minutes":
+ * the way the emails say them (the backend's TokenPurpose#inWords). Null if it isn't a duration.
+ */
+export function formatDuration(iso: string): string | null {
+  const seconds = parseDuration(iso)
+  if (seconds === null || seconds <= 0) return null
+  if (seconds % 86400 === 0 && seconds > 86400) return plural(seconds / 86400, 'day')
+  if (seconds % 3600 === 0) return plural(seconds / 3600, 'hour')
+  if (seconds % 60 === 0) return plural(seconds / 60, 'minute')
+  return plural(seconds, 'second')
+}
+
+function plural(amount: number, unit: string): string {
+  return `${amount} ${unit}${amount === 1 ? '' : 's'}`
+}

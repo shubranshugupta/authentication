@@ -22,6 +22,7 @@ import { confirmEmailChange, requestEmailChange } from '@/lib/api/users'
 import { ME_QUERY_KEY, useAuth } from '@/lib/auth/context'
 import { applyFieldErrors } from '@/lib/forms/apply-errors'
 import { currentPassword, email, emailedCode } from '@/lib/forms/schemas'
+import { useLifetime } from '@/lib/settings'
 
 /** Where the change is: asking for the new address, or waiting for the code sent to it. */
 type Step = { name: 'request' } | { name: 'confirm'; newEmail: string; notice?: string }
@@ -29,6 +30,7 @@ type Step = { name: 'request' } | { name: 'confirm'; newEmail: string; notice?: 
 export function EmailPage() {
   const { user } = useAuth()
   const [step, setStep] = useState<Step>({ name: 'request' })
+  const undoLifetime = useLifetime('emailChangeUndoLink')
   if (!user) return null
   return (
     <>
@@ -38,7 +40,7 @@ export function EmailPage() {
         description={
           <>
             Now: <span className="font-medium break-all text-foreground">{user.email}</span>. We’ll send a code to the
-            new address. Your old address gets a link to undo the change for 7 days.
+            new address. Your old address gets a link to undo the change for {undoLifetime}.
           </>
         }
       >
@@ -130,13 +132,15 @@ function ConfirmForm({
   onDone: () => void
 }) {
   const queryClient = useQueryClient()
+  const codeLifetime = useLifetime('emailChangeCode')
+  const undoLifetime = useLifetime('emailChangeUndoLink')
   const form = useForm<ConfirmValues>({ resolver: zodResolver(confirmSchema), defaultValues: { otp: '' } })
 
   const submit = useMutation({
     mutationFn: ({ otp }: ConfirmValues) => confirmEmailChange(otp),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY })
-      toast.success('Email changed. Your old address got a link to undo it, valid for 7 days.')
+      toast.success(`Email changed. Your old address got a link to undo it, valid for ${undoLifetime}.`)
       onDone()
     },
     onError: (error) => {
@@ -158,7 +162,7 @@ function ConfirmForm({
             {notice ?? (
               <>
                 We sent an 8-digit code to <span className="font-medium break-all text-foreground">{newEmail}</span>. It
-                works for 15 minutes.
+                works for {codeLifetime}.
               </>
             )}
           </AlertDescription>

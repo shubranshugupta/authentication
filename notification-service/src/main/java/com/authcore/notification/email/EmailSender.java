@@ -4,7 +4,6 @@ import java.io.UnsupportedEncodingException;
 
 import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
 import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.MailException;
 import org.springframework.mail.MailParseException;
 import org.springframework.mail.MailPreparationException;
@@ -19,7 +18,7 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 
 /**
- * Sends a rendered email over SMTP, with the AuthCore logo inline, as the auth service did.
+ * Sends a rendered email over SMTP, with the logo inline (EmailLogo).
  *
  * <p>Sorts failures for the retries: a mail server that answers 5xx for the address or the
  * message refuses it for good ({@link PermanentFailure}); anything else (no connection, a
@@ -29,10 +28,12 @@ import jakarta.mail.internet.MimeMessage;
 public class EmailSender {
     private final JavaMailSender mail;
     private final NotificationProperties.Mail sender;
+    private final EmailLogo logo;
 
-    public EmailSender(JavaMailSender mail, NotificationProperties properties) {
+    public EmailSender(JavaMailSender mail, NotificationProperties properties, EmailLogo logo) {
         this.mail = mail;
         this.sender = properties.mail();
+        this.logo = logo;
     }
 
     public void send(String to, String subject, String html) {
@@ -44,7 +45,7 @@ public class EmailSender {
             helper.setFrom(sender.from(), sender.fromName());
             helper.setSubject(subject);
             helper.setText(html, true);
-            helper.addInline("authcoreLogo", new ClassPathResource("static/logo_300.png"));
+            helper.addInline(EmailLogo.CONTENT_ID, logo.image(), logo.contentType());
         } catch (MessagingException | UnsupportedEncodingException | MailParseException e) {
             throw new PermanentFailure("the email can't be built", e);
         }

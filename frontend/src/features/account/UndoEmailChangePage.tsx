@@ -18,6 +18,7 @@ import { ErrorCode, isApiError } from '@/lib/api/errors'
 import { useAuth } from '@/lib/auth/context'
 import { applyFieldErrors } from '@/lib/forms/apply-errors'
 import { newPassword, passwordsMatch } from '@/lib/forms/schemas'
+import { useLifetime } from '@/lib/settings'
 
 const schema = z.object({ password: newPassword, confirmPassword: z.string() }).refine(...passwordsMatch)
 type Values = z.infer<typeof schema>
@@ -32,6 +33,7 @@ export function UndoEmailChangePage() {
   const [token] = useState(() => params.get('token'))
   const navigate = useNavigate()
   const { status, signOut } = useAuth()
+  const linkLifetime = useLifetime('emailChangeUndoLink')
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { password: '', confirmPassword: '' } })
   const password = useWatch({ control: form.control, name: 'password' })
   const [unmatched, setUnmatched] = useState<Record<string, string>>({})
@@ -74,7 +76,7 @@ export function UndoEmailChangePage() {
       <Result
         ok={false}
         title="This link has expired or was already used"
-        text="The link works once, for 7 days after the change. If you can’t get into your account, reset your password."
+        text={`The link works once, for ${linkLifetime} after the change. If you can’t get into your account, reset your password.`}
         action={
           <Button asChild variant="outline" size="lg" className="w-full">
             <Link to="/forgot-password">Reset your password</Link>

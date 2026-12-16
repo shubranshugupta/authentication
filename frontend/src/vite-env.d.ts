@@ -5,9 +5,12 @@ interface ImportMetaEnv {
   readonly VITE_API_URL: string
 }
 
-/** Set by /config.js before the app loads. The Docker image writes it from API_URL. */
+/**
+ * Set by /config.js before the app loads. The Docker image writes it from API_URL, APP_NAME
+ * and LOGO_URL (see src/lib/config.ts).
+ */
 interface Window {
-  AUTHCORE_CONFIG?: { apiUrl?: string }
+  AUTHCORE_CONFIG?: { apiUrl?: string; appName?: string; logoUrl?: string }
 }
 
 interface ImportMeta {

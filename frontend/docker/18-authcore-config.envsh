@@ -1,0 +1,50 @@
+#!/bin/sh
+# Run by nginx's entrypoint when the container starts, before it fills in the templates
+# (20-envsubst-on-templates.sh). A .envsh file is sourced, so what it exports reaches them.
+#
+# It writes /config.js, the settings the app reads before it starts, from API_URL, APP_NAME
+# and LOGO_URL, and works out what the templates need:
+#   APP_NAME_HTML     the name for index.html's <title>, escaped for HTML and nginx
+#   CSP_IMG_SRC       the logo's origin, when it's on another server
+#   CSP_CAPTCHA_SRC   Cloudflare Turnstile's address, with CAPTCHA_ENABLED=true
+
+authcore_fail() {
+    echo "authcore: $1" >&2
+    exit 1
+}
+
+# For a JavaScript string: no control characters; backslashes and quotes escaped.
+authcore_json() {
+    printf '%s' "$1" | tr -d '\000-\037\177' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
+APP_NAME="$(printf '%s' "${APP_NAME:-}" | tr -d '\000-\037\177')"
+[ -n "$APP_NAME" ] || APP_NAME=AuthCore
+
+case "${LOGO_URL:-}" in
+    '') CSP_IMG_SRC='' ;;
+    /*) CSP_IMG_SRC='' ;; # served by this container, from a file mounted into its html folder
+    http://* | https://*)
+        CSP_IMG_SRC="$(printf '%s' "$LOGO_URL" | sed -nE 's|^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)([/?#].*)?$|\1|p')"
+        [ -n "$CSP_IMG_SRC" ] || authcore_fail "LOGO_URL isn't a valid address: $LOGO_URL"
+        ;;
+    *) authcore_fail "LOGO_URL must start with https://, http:// or / (a path on this server), not: $LOGO_URL" ;;
+esac
+
+case "${CAPTCHA_ENABLED:-false}" in
+    true) CSP_CAPTCHA_SRC='https://challenges.cloudflare.com' ;;
+    false) CSP_CAPTCHA_SRC='' ;;
+    *) authcore_fail "CAPTCHA_ENABLED must be true or false, not: $CAPTCHA_ENABLED" ;;
+esac
+
+# & first, so the others' & isn't escaped again. $ and \ would mean something to nginx.
+APP_NAME_HTML="$(printf '%s' "$APP_NAME" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' \
+    -e 's/"/\&quot;/g' -e "s/'/\&#39;/g" -e 's/\$/\&#36;/g' -e 's/\\/\&#92;/g')"
+
+mkdir -p /tmp/authcore
+printf 'window.AUTHCORE_CONFIG = { apiUrl: "%s", appName: "%s", logoUrl: "%s" }\n' \
+    "$(authcore_json "${API_URL:-}")" "$(authcore_json "$APP_NAME")" "$(authcore_json "${LOGO_URL:-}")" \
+    >/tmp/authcore/config.js
+
+export APP_NAME_HTML CSP_IMG_SRC CSP_CAPTCHA_SRC
+unset -f authcore_fail authcore_json

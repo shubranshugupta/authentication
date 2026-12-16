@@ -1,5 +1,7 @@
 package com.authcore.auth.common;
 
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
@@ -17,6 +19,7 @@ import io.swagger.v3.oas.annotations.security.SecurityScheme;
  */
 @Configuration
 @OpenAPIDefinition(
+        // The title is APP_NAME's: see apiTitle.
         info = @Info(title = "AuthCore API", version = "v1",
                 description = "Registration, login, sessions and account management. Errors are "
                         + "RFC 9457 problem details with a stable \"code\"; see README.md."),
@@ -25,4 +28,10 @@ import io.swagger.v3.oas.annotations.security.SecurityScheme;
         description = "The accessToken from POST /api/v1/auth/login or /api/v1/auth/refresh.")
 public class ApiDocsConfig {
     public static final String BEARER = "bearer";
+
+    /** "Acme API", with APP_NAME=Acme. */
+    @Bean
+    OpenApiCustomizer apiTitle(AuthConfigProperties properties) {
+        return openApi -> openApi.getInfo().setTitle(properties.getAppName() + " API");
+    }
 }

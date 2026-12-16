@@ -2,6 +2,7 @@ import { CopyIcon, DownloadIcon, TriangleAlertIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { appName, appSlug } from '@/lib/config'
 
 type RecoveryCodesProps = {
   codes: string[]
@@ -15,7 +16,7 @@ type RecoveryCodesProps = {
  */
 export function RecoveryCodes({ codes, email, onDone }: RecoveryCodesProps) {
   const text = [
-    `AuthCore recovery codes for ${email}`,
+    `${appName()} recovery codes for ${email}`,
     'Each one logs you in once, instead of a code from your authenticator app.',
     '',
     ...codes,
@@ -35,7 +36,7 @@ export function RecoveryCodes({ codes, email, onDone }: RecoveryCodesProps) {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = 'authcore-recovery-codes.txt'
+    link.download = `${appSlug()}-recovery-codes.txt`
     link.click()
     URL.revokeObjectURL(url)
   }

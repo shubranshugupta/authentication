@@ -33,13 +33,13 @@ public class SessionCleanup {
                 page -> sessionRepository.findUsersWithExpiredSessions(now, page),
                 users -> sessionRepository.deleteExpired(users, now));
         // Used tokens are kept for reuse detection (C2), but only as long as a cookie
-        // could still hold them: its max age is the refresh expiration.
-        Instant usedBefore = now.minusMillis(properties.getToken().getRefreshExpiration());
+        // could still hold them: its max age is a session's idle lifetime.
+        Instant usedBefore = now.minus(properties.getLifetimes().getSessionIdle());
         int tokens = cleanup.run(
                 page -> refreshTokenRepository.findUsersWithTokensUsedBefore(usedBefore, page),
                 users -> refreshTokenRepository.deleteUsedBefore(users, usedBefore));
         // A login from one of these would count as new anyway.
-        Instant unseenSince = now.minus(DeviceService.REMEMBERED_FOR);
+        Instant unseenSince = now.minus(properties.getLifetimes().getRememberedDevice());
         int devices = cleanup.run(
                 page -> deviceRepository.findUsersWithDevicesUnseenSince(unseenSince, page),
                 users -> deviceRepository.deleteUnseenSince(users, unseenSince));

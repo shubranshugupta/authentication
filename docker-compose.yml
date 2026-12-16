@@ -22,6 +22,11 @@ name: authentication
 # Emails: the API writes them to its outbox and publishes them to RabbitMQ; the notification
 # service sends them to Mailpit. Both use a development-only key unless
 # NOTIFICATION_PAYLOAD_KEY is set.
+#
+# Your brand: APP_NAME names the app in the API, the emails and the web app; LOGO_URL is the
+# web app's logo. For the emails' logo and your own templates, mount a folder into the
+# notification service (see notification-service/TEMPLATES.md). The CAPTCHA on registration:
+# CAPTCHA_SITE_KEY and CAPTCHA_SECRET_KEY, from Cloudflare Turnstile, and CAPTCHA_ENABLED=true.
 services:
   mysql:
     image: mysql:8.4
@@ -105,6 +110,9 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       AUTH_ADMIN_EMAILS: ${AUTH_ADMIN_EMAILS:-}
+      APP_NAME: ${APP_NAME:-AuthCore}
+      CAPTCHA_SITE_KEY: ${CAPTCHA_SITE_KEY:-}
+      CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-}
       # Development only, like the dev profile's default: set your own for anything else.
       NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:-9ZKpRmo4foWcJ/JavbynG+y9kXE0R8hw4MprckVh/TI=}
       RABBITMQ_HOST: rabbitmq
@@ -134,6 +142,12 @@ services:
       MAIL_USERNAME: ${MAIL_USERNAME:-dev}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-dev}
       MAIL_FROM: ${MAIL_FROM:-noreply@authcore.local}
+      # The name in the emails and their sender's name. For a logo and your own templates,
+      # mount them and set EMAIL_LOGO_PATH and TEMPLATES_PATH, e.g.:
+      #   volumes: ["./brand:/brand:ro"]
+      #   EMAIL_LOGO_PATH: /brand/logo.png
+      #   TEMPLATES_PATH: /brand/templates
+      APP_NAME: ${APP_NAME:-AuthCore}
       # The same key as the API's; development only by default.
       NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:-9ZKpRmo4foWcJ/JavbynG+y9kXE0R8hw4MprckVh/TI=}
     ports:
@@ -148,6 +162,11 @@ services:
       - app
     environment:
       API_URL: http://localhost:8080
+      APP_NAME: ${APP_NAME:-AuthCore}
+      # An https:// address, or a path to a file mounted under /usr/share/nginx/html.
+      LOGO_URL: ${LOGO_URL:-}
+      # true when CAPTCHA_SECRET_KEY is set, so the web app may load Cloudflare Turnstile.
+      CAPTCHA_ENABLED: ${CAPTCHA_ENABLED:-false}
     ports:
       - "127.0.0.1:3000:8080"
 

@@ -41,26 +41,30 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>The cookie is encrypted (AES-GCM, with a key derived from the JWT key), so the browser
  * can neither read the verifier nor change anything, and HttpOnly. It's {@code SameSite=Lax},
- * which browsers send on Google's redirect back, unlike {@code Strict}. It lasts 5 minutes
+ * which browsers send on Google's redirect back, unlike {@code Strict}. It lasts
+ * auth.lifetimes.google-sign-in (5 minutes)
  * and is only sent to the sign-in paths.
  */
 @Component
 @ConditionalOnExpression(GoogleSignInConfig.ENABLED)
 class AuthorizationRequestCookie implements AuthorizationRequestRepository<OAuth2AuthorizationRequest> {
     static final String NAME = "oauth2Request";
-    private static final Duration MAX_AGE = Duration.ofMinutes(5);
+
     private static final String PATH = "/api/v1/auth/oauth2";
     private static final int IV_BYTES = 12;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final SecretKeySpec key;
     private final boolean secure;
+    /** auth.lifetimes.google-sign-in */
+    private final Duration maxAge;
     private final JsonMapper json = JsonMapper.builder().build();
 
     AuthorizationRequestCookie(AuthConfigProperties properties) {
         byte[] jwtKey = Decoders.BASE64.decode(properties.getToken().getSecretKey());
         this.key = new SecretKeySpec(hmac(jwtKey, "oauth2-request-cookie"), "AES");
         this.secure = properties.getCookie().isSecure();
+        this.maxAge = properties.getLifetimes().getGoogleSignIn();
     }
 
     @Override
@@ -78,7 +82,7 @@ class AuthorizationRequestCookie implements AuthorizationRequestRepository<OAuth
             write(response, "", Duration.ZERO);
             return;
         }
-        write(response, encrypt(toJson(authorizationRequest)), MAX_AGE);
+        write(response, encrypt(toJson(authorizationRequest)), maxAge);
     }
 
     @Override

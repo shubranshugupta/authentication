@@ -15,6 +15,7 @@ import { FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { updateProfile } from '@/lib/api/users'
 import { ME_QUERY_KEY, useAuth } from '@/lib/auth/context'
+import { appName } from '@/lib/config'
 import { applyFieldErrors } from '@/lib/forms/apply-errors'
 import { firstName, lastName } from '@/lib/forms/schemas'
 
@@ -44,7 +45,7 @@ export function ProfilePage() {
   const { errors, isDirty } = form.formState
   return (
     <>
-      <PageHeader title="Profile" description="Your name, as AuthCore shows it." />
+      <PageHeader title="Profile" description={`Your name, as ${appName()} shows it.`} />
       <div className="space-y-6">
         <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
           <SettingsCard

@@ -205,8 +205,8 @@ public class SessionService {
 
     /** Each use extends the session, but not forever. */
     private Instant expiry(UserSession session, Instant now) {
-        Instant unused = now.plusMillis(properties.getToken().getRefreshExpiration());
-        Instant atMost = session.getCreatedAt().plusMillis(properties.getToken().getSessionExpiration());
+        Instant unused = now.plus(properties.getLifetimes().getSessionIdle());
+        Instant atMost = session.getCreatedAt().plus(properties.getLifetimes().getSessionMax());
         return unused.isBefore(atMost) ? unused : atMost;
     }
 

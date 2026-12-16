@@ -25,16 +25,16 @@ import io.jsonwebtoken.security.Keys;
 
 /**
  * The token that carries a login from its first step (the password) to its second (the code
- * from the app). It says whose password was right and when, and lasts 5 minutes.
+ * from the app). It says whose password was right and when, and lasts
+ * auth.lifetimes.two-factor-login (5 minutes).
  *
  * <p>Signed with a key of its own, derived from the JWT key: it can never pass for an access
  * token, nor one for it. It names the user's token version, so a password change or reset,
  * a lock or "log out everywhere" in the meantime makes it useless. It can be used more than
- * once within the 5 minutes, but each time with a new code: a code works once.
+ * once within that time, but each time with a new code: a code works once.
  */
 @Component
 public class LoginChallenges {
-    public static final Duration VALID_FOR = Duration.ofMinutes(5);
 
     private static final String AUDIENCE = "login-challenge";
     private static final String VERSION = "ver";
@@ -42,8 +42,11 @@ public class LoginChallenges {
     private final SecretKey key;
     private final JwtParser parser;
     private final String issuer;
+    /** auth.lifetimes.two-factor-login */
+    private final Duration validFor;
 
     LoginChallenges(AuthConfigProperties properties) {
+        this.validFor = properties.getLifetimes().getTwoFactorLogin();
         byte[] secret = Decoders.BASE64.decode(properties.getToken().getSecretKey());
         this.key = Keys.hmacShaKeyFor(hmac(secret, "login-challenges"));
         this.issuer = properties.getToken().getIssuer();
@@ -59,7 +62,7 @@ public class LoginChallenges {
                 .subject(userId.toString())
                 .claim(VERSION, tokenVersion)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(VALID_FOR)))
+                .expiration(Date.from(now.plus(validFor)))
                 .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }

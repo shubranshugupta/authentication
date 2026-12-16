@@ -123,6 +123,11 @@ auth:
         ssl-mode: ${DB_SSL_MODE:}
         url: ${DB_URL:}
 
+    # The name your users see: in the email subjects, in authenticator apps next to the
+    # codes, and in the API docs. The notification service and the web app have an APP_NAME
+    # of their own: give all three the same.
+    app-name: ${APP_NAME:AuthCore}
+
     # Where the web app runs. Verification emails link to its /verify-email?token=... page,
     # which must POST the token to /api/v1/auth/email-verification/confirm.
     frontend-url: ${FRONTEND_URL}
@@ -133,16 +138,31 @@ auth:
     token:
         secret-key: ${JWT_SECRET_KEY}
         # Every access token names its issuer and audience, and is refused if they differ.
-        # Give each environment its own, so that their tokens can't be mixed up.
-        issuer: ${JWT_ISSUER:authcore}
+        # Give each environment its own, so that their tokens can't be mixed up. The issuer
+        # is APP_NAME unless JWT_ISSUER is set, and "authcore" if neither is.
+        issuer: ${JWT_ISSUER:${APP_NAME:authcore}}
         audience: ${JWT_AUDIENCE:authcore}
-        # 15 minutes. Short, because a stolen access token works until it expires.
-        jwt-expiration: 900000
-        # A session ends 7 days after it was last used, and 30 days after the login at the latest.
-        refresh-expiration: 604800000
-        session-expiration: 2592000000
 
-    # Deletes expired sessions, used refresh tokens older than the refresh expiration, and
+    # How long everything AuthCore hands out keeps working. Write 30s, 15m, 24h or 7d.
+    # Emails and the web app's pages say these times, read from here.
+    lifetimes:
+        # Sessions
+        access-token: 15m           # sent with every request; short, so a stolen one is soon useless
+        session-idle: 7d            # a login ends after this long unused...
+        session-max: 30d            # ...and this long after logging in at the latest
+        remembered-device: 90d      # a device not seen for this long gets a "new sign-in" email again
+        # Codes and links sent by email
+        verification-link: 24h      # in the email after signing up
+        password-reset-code: 15m
+        account-deletion-code: 10m
+        email-change-code: 15m      # sent to the new address
+        email-change-undo-link: 7d  # sent to the old address, to change the email back
+        # Steps of signing in
+        two-factor-login: 5m        # time to type the authenticator code after the password
+        google-sign-in: 5m          # time to finish signing in at Google
+        google-sign-in-handover: 1m # the one-time code that brings the browser back from Google
+
+    # Deletes expired sessions, used refresh tokens older than a session's idle lifetime, and
     # expired codes (M5). Hourly at minute 7; Spring's cron format is "second minute hour
     # day month weekday", and "-" turns the job off.
     cleanup:
@@ -161,13 +181,22 @@ auth:
     # changes, nobody's app codes work any more (recovery codes neither).
     totp:
         encryption-key: ${TOTP_ENCRYPTION_KEY}
-        issuer: ${TOTP_ISSUER:AuthCore}
+        # The name authenticator apps show next to the codes: APP_NAME unless TOTP_ISSUER is set.
+        issuer: ${TOTP_ISSUER:${auth.app-name}}
 
     # Signing in with Google. Off while GOOGLE_CLIENT_ID is empty. At Google, register the
     # redirect URI https://<api host>/api/v1/auth/oauth2/callback/google.
     google:
         client-id: ${GOOGLE_CLIENT_ID:}
         client-secret: ${GOOGLE_CLIENT_SECRET:}
+
+    # Cloudflare Turnstile on the registration form, so that only people can sign up. Off
+    # while CAPTCHA_SECRET_KEY is empty. Get both keys in the Cloudflare dashboard
+    # (Turnstile, "Add widget", with your web app's hostname). The web app's container needs
+    # CAPTCHA_ENABLED=true as well, so that its Content Security Policy allows the widget.
+    captcha:
+        site-key: ${CAPTCHA_SITE_KEY:}
+        secret-key: ${CAPTCHA_SECRET_KEY:}
 
     # Emails: written to the outbox table, published to RabbitMQ, and sent by the
     # notification service (notification-service/), which has the templates, the sender and

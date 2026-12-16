@@ -38,6 +38,10 @@ spring:
                     timeout: 5000
                     writetimeout: 5000
 
+    # The built-in templates come after a company's own (TEMPLATES_PATH, TemplateConfig).
+    thymeleaf:
+        template-resolver-order: 2
+
 server:
     # No API of its own: this port only serves the health checks and metrics below. Keep it
     # inside your network.
@@ -68,7 +72,20 @@ notification:
     payload-key: ${NOTIFICATION_PAYLOAD_KEY}
     mail:
         from: ${MAIL_FROM}
-        from-name: ${MAIL_FROM_NAME:AuthCore}
+        # The sender's name: APP_NAME unless MAIL_FROM_NAME is set.
+        from-name: ${MAIL_FROM_NAME:${notification.branding.app-name}}
+    # Your company's emails (TEMPLATES.md explains each template and its values):
+    # - APP_NAME: your app's name, in every email. Give the auth service and the web app the
+    #   same one.
+    # - EMAIL_LOGO_PATH: a PNG or JPEG of at most 1 MB, mounted into the container; shown in
+    #   every email. Empty: AuthCore's logo.
+    # - TEMPLATES_PATH: a folder mounted into the container. A template there replaces the
+    #   built-in one with the same file name, e.g. password_reset_email.html; the others stay.
+    #   Read at startup: restart after changing one.
+    branding:
+        app-name: ${APP_NAME:AuthCore}
+        logo-path: ${EMAIL_LOGO_PATH:}
+        templates-path: ${TEMPLATES_PATH:}
     # After a temporary failure: try again after 10 seconds, then 1 minute, then 10 minutes;
     # then the dead-letter queue.
     retry-delays: ${NOTIFICATION_RETRY_DELAYS:10s,1m,10m}

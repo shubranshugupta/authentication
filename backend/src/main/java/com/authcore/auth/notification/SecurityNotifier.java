@@ -44,10 +44,11 @@ public class SecurityNotifier {
         vars.put("lastName", StringUtils.capitalize(user.getLastName()));
         vars.put("heading", alert.heading);
         vars.put("message", alert.message);
-        vars.put("advice", alert.advice);
+        vars.put("advice", alert.advice(properties.getAppName()));
         vars.putAll(whenAndWhere(client));
         vars.put("frontendUrl", properties.getFrontendUrl());
-        events.publishEvent(new EmailRequested(user.getEmail(), alert.subject, TEMPLATE, vars));
+        events.publishEvent(new EmailRequested(user.getEmail(), alert.subject(properties.getAppName()), TEMPLATE,
+                vars));
     }
 
     /** "when", "ip" and "device", for a template that shows them like the security emails. */

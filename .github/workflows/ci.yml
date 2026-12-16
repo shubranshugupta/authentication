@@ -139,6 +139,14 @@ jobs:
             name: PostgreSQL
             compose: -f docker-compose.yml -f docker-compose.postgres.yml
             service: postgres
+          # As a company with its own brand runs it: APP_NAME, a logo and a replaced email
+          # template (frontend/e2e/brand/), and the CAPTCHA on, with Cloudflare Turnstile's
+          # test keys. The web app is its Docker image here, so its CSP is tested too.
+          - database: mysql
+            name: Branded
+            compose: -f docker-compose.yml -f frontend/e2e/brand/docker-compose.branded.yml
+            service: mysql
+            branded: true
     env:
       # A listed email registers as an admin, so the tests can check the admin pages too.
       AUTH_ADMIN_EMAILS: e2e-admin@example.com
@@ -147,6 +155,20 @@ jobs:
       DB_TYPE: ${{ matrix.database }}
     steps:
       - uses: actions/checkout@v7
+
+      # Read by compose (the notification service), the backend and the e2e tests. Turnstile's
+      # test keys pass everyone; its test secret accepts only the token they give.
+      - name: Set up the brand
+        if: matrix.branded
+        run: |
+          {
+            echo "APP_NAME=Acme"
+            echo "CAPTCHA_SITE_KEY=1x00000000000000000000AA"
+            echo "CAPTCHA_SECRET_KEY=1x0000000000000000000000000000000AA"
+            echo "E2E_APP_NAME=Acme"
+            echo "E2E_CAPTCHA_TOKEN=XXXX.DUMMY.TOKEN.XXXX"
+            echo "E2E_APP_URL=http://localhost:3000"
+          } >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v6
         with:
@@ -197,6 +219,21 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
+      # The logo is served by the container itself, from the mounted brand folder.
+      - name: Serve the web app from its Docker image
+        if: matrix.branded
+        run: |
+          docker build -t authcore-web:e2e frontend
+          docker run -d --name web -p 3000:8080 \
+            -e API_URL=http://localhost:8080 -e APP_NAME -e LOGO_URL=/brand/logo.png -e CAPTCHA_ENABLED=true \
+            -v "$PWD/frontend/e2e/brand:/usr/share/nginx/html/brand:ro" authcore-web:e2e
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3000/healthz > /dev/null && exit 0
+            sleep 1
+          done
+          docker logs web
+          exit 1
+
       - name: Run the end-to-end tests
         working-directory: frontend
         run: npm run e2e
@@ -209,7 +246,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-report-${{ matrix.database }}
+          name: e2e-report-${{ matrix.branded && 'branded' || matrix.database }}
           path: |
             frontend/playwright-report/
             frontend/test-results/
@@ -267,13 +304,32 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      # Only built, not pushed anywhere: it checks that the Dockerfile works. Its own cache
-      # scope, so it doesn't push the backend image's cache out.
+      # Not pushed anywhere: it checks that the Dockerfile works. Its own cache scope, so it
+      # doesn't push the backend image's cache out.
       - name: Build the image
         uses: docker/build-push-action@v7
         with:
           context: frontend
           push: false
+          load: true
           tags: authcore-web:ci
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+
+      # What the start script makes of the settings: /config.js, the title and the CSP, with
+      # a name that needs escaping; and that it refuses a logo address that isn't one.
+      - name: Check the image's start script
+        run: |
+          docker run -d --name web -p 3000:8080 -e API_URL=https://api.example.com \
+            -e "APP_NAME=Acme & \"Co\" \$x" -e LOGO_URL=https://cdn.example.com/logo.png -e CAPTCHA_ENABLED=true \
+            authcore-web:ci
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/healthz > /dev/null && break; sleep 1; done
+          set -x
+          curl -sf http://localhost:3000/config.js | grep -F 'appName: "Acme & \"Co\" $x", logoUrl: "https://cdn.example.com/logo.png"'
+          curl -sf http://localhost:3000/verify-email | grep -F '<title>Acme &amp; &quot;Co&quot; &#36;x</title>'
+          csp="$(curl -sfI http://localhost:3000/ | grep -i '^content-security-policy')"
+          echo "$csp" | grep -F "img-src 'self' data: https://cdn.example.com;"
+          echo "$csp" | grep -F "frame-src 'self' https://challenges.cloudflare.com;"
+          echo "$csp" | grep -F "connect-src 'self' https://api.example.com;"
+          refused="$(timeout 30 docker run --rm -e 'LOGO_URL=javascript:alert(1)' authcore-web:ci 2>&1 || true)"
+          echo "$refused" | grep -F 'authcore: LOGO_URL must start with'

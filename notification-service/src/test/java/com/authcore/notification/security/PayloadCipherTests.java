@@ -18,7 +18,8 @@ class PayloadCipherTests {
 
     static PayloadCipher cipher(String key) {
         return new PayloadCipher(new NotificationProperties(key, new NotificationProperties.Mail("a@b.c", "AuthCore"),
-                List.of(Duration.ofSeconds(1)), Duration.ofDays(1)));
+                List.of(Duration.ofSeconds(1)), Duration.ofDays(1),
+                new NotificationProperties.Branding("AuthCore", null, null)));
     }
 
     private final PayloadCipher cipher = cipher(KEY);

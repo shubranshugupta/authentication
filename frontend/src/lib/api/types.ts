@@ -8,7 +8,24 @@ export type AuthResponse = { accessToken?: string; secondFactorRequired?: boolea
 
 export type Me = { email: string; firstName: string; lastName: string | null; role: Role; hasPassword: boolean }
 
-export type SignInProviders = { google: boolean }
+/** GET /api/v1/auth/settings: what the app needs to know before anyone logs in. */
+export type PublicSettings = {
+  google: boolean
+  /** The CAPTCHA on the registration form; null while it's off. */
+  captcha: { provider: 'turnstile'; siteKey: string } | null
+  /** ISO 8601 durations, e.g. "PT15M" or "P7D": the times the pages tell users. */
+  lifetimes: Lifetimes
+}
+
+export type Lifetimes = {
+  verificationLink: string
+  passwordResetCode: string
+  accountDeletionCode: string
+  emailChangeCode: string
+  emailChangeUndoLink: string
+  sessionIdle: string
+  sessionMax: string
+}
 
 export type Session = {
   id: number
@@ -60,7 +77,14 @@ export type Problem = {
 // Request bodies.
 export type LoginRequest = { email: string; password: string }
 export type SecondFactorRequest = { challenge: string; code: string }
-export type RegisterRequest = { firstName: string; lastName?: string; email: string; password: string }
+export type RegisterRequest = {
+  firstName: string
+  lastName?: string
+  email: string
+  password: string
+  /** The CAPTCHA widget's token, while the CAPTCHA is on. */
+  captchaToken?: string
+}
 export type ResetPasswordRequest = { email: string; otp: string; password: string }
 export type UndoEmailChangeRequest = { token: string; password: string }
 /** Both optional: only what's given changes. An empty lastName removes it. */
