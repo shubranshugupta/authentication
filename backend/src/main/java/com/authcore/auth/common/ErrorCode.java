@@ -49,6 +49,12 @@ public enum ErrorCode {
     ADMIN_ACTION_REFUSED(HttpStatus.CONFLICT, "This can't be done to this user"),
     SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "Session not found"),
 
+    // the CAPTCHA on the registration form
+    /** The token is missing, expired, used before or fake: show the widget again. */
+    CAPTCHA_FAILED(HttpStatus.BAD_REQUEST, "The CAPTCHA check failed"),
+    /** Cloudflare couldn't be asked: try again later. */
+    CAPTCHA_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "The CAPTCHA can't be checked right now"),
+
     TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "Too many requests"),
 
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");

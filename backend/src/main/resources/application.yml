@@ -176,6 +176,14 @@ auth:
         client-id: ${GOOGLE_CLIENT_ID:}
         client-secret: ${GOOGLE_CLIENT_SECRET:}
 
+    # Cloudflare Turnstile on the registration form, so that only people can sign up. Off
+    # while CAPTCHA_SECRET_KEY is empty. Get both keys in the Cloudflare dashboard
+    # (Turnstile, "Add widget", with your web app's hostname). The web app's container needs
+    # CAPTCHA_ENABLED=true as well, so that its Content Security Policy allows the widget.
+    captcha:
+        site-key: ${CAPTCHA_SITE_KEY:}
+        secret-key: ${CAPTCHA_SECRET_KEY:}
+
     # Emails: written to the outbox table, published to RabbitMQ, and sent by the
     # notification service (notification-service/), which has the templates, the sender and
     # the mail server. NOTIFICATION_PAYLOAD_KEY encrypts the codes and links in each message:

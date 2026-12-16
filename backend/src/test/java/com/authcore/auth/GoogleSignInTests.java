@@ -110,7 +110,7 @@ class GoogleSignInTests extends IntegrationTest {
 
     @Test
     void theLoginPageCanAskWhetherGoogleIsOn() throws Exception {
-        mvc.perform(get("/api/v1/auth/providers"))
+        mvc.perform(get("/api/v1/auth/settings"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.google").value(true));
     }

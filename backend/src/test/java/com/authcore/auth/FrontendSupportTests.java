@@ -96,9 +96,9 @@ class FrontendSupportTests extends IntegrationTest {
         mvc.perform(post("/api/v1/auth/login").header(HttpHeaders.ORIGIN, OTHER_SITE)
                 .contentType("application/json").content("{\"email\": \"nobody@example.com\", \"password\": \"x\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/auth/providers").header(HttpHeaders.ORIGIN, OTHER_SITE)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/auth/settings").header(HttpHeaders.ORIGIN, OTHER_SITE)).andExpect(status().isForbidden());
         // The web app can.
-        mvc.perform(get("/api/v1/auth/providers").header(HttpHeaders.ORIGIN, WEB_APP)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/auth/settings").header(HttpHeaders.ORIGIN, WEB_APP)).andExpect(status().isOk());
     }
 
     private Cookie loggedIn() throws Exception {

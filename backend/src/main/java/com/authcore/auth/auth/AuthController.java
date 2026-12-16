@@ -4,6 +4,7 @@ import java.time.Duration;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
@@ -54,10 +55,13 @@ public class AuthController {
     private final AuthConfigProperties authConfigProperties;
     /** Only when GOOGLE_CLIENT_ID is set. */
     private final ObjectProvider<GoogleSignIn> googleSignIn;
+    private final CaptchaCheck captchaCheck;
 
     @PostMapping("/register")
     public ResponseEntity<MsgResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
         rateLimiter.acquire(RateLimit.REGISTRATION_PER_IP.forIp(http.getRemoteAddr()));
+        // After the rate limit, so that nobody can make us ask Cloudflare without limit.
+        captchaCheck.check(request.getCaptchaToken(), http.getRemoteAddr());
         authService.register(request);
         return message("Verification email sent");
     }
@@ -100,12 +104,16 @@ public class AuthController {
     }
 
     /**
-     * Which ways to sign in besides a password are on, for the web app's login page:
-     * {@code {"google": true}} when Google sign-in is set up.
+     * What the web app needs to know before anyone logs in: whether Google sign-in is on,
+     * and the CAPTCHA's site key. Kept 5 minutes by browsers: it only changes with a restart.
      */
-    @GetMapping("/providers")
-    public ResponseEntity<SignInProviders> providers() {
-        return ResponseEntity.ok(new SignInProviders(googleSignIn.getIfAvailable() != null));
+    @GetMapping("/settings")
+    public ResponseEntity<PublicSettings> settings() {
+        PublicSettings.Captcha captcha = captchaCheck.isEnabled()
+                ? new PublicSettings.Captcha(PublicSettings.Captcha.TURNSTILE, captchaCheck.siteKey())
+                : null;
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
+                .body(new PublicSettings(googleSignIn.getIfAvailable() != null, captcha));
     }
 
     @PostMapping("/refresh")

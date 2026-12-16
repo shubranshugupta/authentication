@@ -2,6 +2,7 @@ package com.authcore.auth.common;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -18,6 +19,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -84,6 +86,39 @@ public class AuthConfigProperties {
     private GoogleConfigProperties google = new GoogleConfigProperties();
     @Valid
     private NotificationsConfigProperties notifications = new NotificationsConfigProperties();
+    @Valid
+    private CaptchaConfigProperties captcha = new CaptchaConfigProperties();
+
+    /**
+     * Cloudflare Turnstile on the registration form, so that bots can't sign up. Off while
+     * the secret key is empty. Keys: Cloudflare dashboard, Turnstile, "Add widget".
+     */
+    @Data
+    @NoArgsConstructor
+    public static class CaptchaConfigProperties {
+        /** Public: the web app needs it to show the widget. */
+        private String siteKey;
+
+        @ToString.Exclude
+        private String secretKey;
+
+        /** Where tokens are checked. Another address only for tests. */
+        @NotBlank
+        private String verifyUrl = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+        /** How long a check may take before registration fails with CAPTCHA_UNAVAILABLE. */
+        @NotNull
+        private Duration timeout = Duration.ofSeconds(5);
+
+        public boolean isEnabled() {
+            return secretKey != null && !secretKey.isBlank();
+        }
+
+        @AssertTrue(message = "auth.captcha.site-key (CAPTCHA_SITE_KEY) is needed with CAPTCHA_SECRET_KEY")
+        public boolean isSiteKeyGivenIfEnabled() {
+            return !isEnabled() || (siteKey != null && !siteKey.isBlank());
+        }
+    }
 
     /**
      * Signing in with Google (F5). Off unless a client id is set; then the secret is needed

@@ -19,9 +19,11 @@ class GoogleSignInOffTests extends IntegrationTest {
 
     @Test
     void theLoginPageIsToldGoogleIsOff() throws Exception {
-        mvc.perform(get("/api/v1/auth/providers"))
+        mvc.perform(get("/api/v1/auth/settings"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.google").value(false));
+                .andExpect(jsonPath("$.google").value(false))
+                // Nor is there a CAPTCHA by default (CaptchaTests has one).
+                .andExpect(jsonPath("$.captcha").isEmpty());
     }
 
     @Test

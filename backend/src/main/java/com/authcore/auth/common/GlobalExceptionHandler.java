@@ -30,6 +30,8 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.authcore.auth.auth.CaptchaFailedException;
+import com.authcore.auth.auth.CaptchaUnavailableException;
 import com.authcore.auth.mfa.TwoFactorStateException;
 import com.authcore.auth.ratelimit.TooManyRequestsException;
 import com.authcore.auth.security.InvalidTokenException;
@@ -139,6 +141,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail handle(SessionNotFoundException e) {
         return problem(ErrorCode.SESSION_NOT_FOUND, e.getMessage());
+    }
+
+    // ---- the CAPTCHA ---------------------------------------------------------------
+
+    @ExceptionHandler
+    ProblemDetail handle(CaptchaFailedException e) {
+        return problem(ErrorCode.CAPTCHA_FAILED, e.getMessage());
+    }
+
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> handle(CaptchaUnavailableException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "30")
+                .body(problem(ErrorCode.CAPTCHA_UNAVAILABLE, e.getMessage()));
     }
 
     // ---- rate limits ---------------------------------------------------------------
