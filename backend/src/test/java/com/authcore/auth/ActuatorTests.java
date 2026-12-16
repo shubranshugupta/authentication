@@ -63,7 +63,7 @@ class ActuatorTests {
         String body = get(managementPort, "/actuator/health").body();
 
         assertThat(body).contains("\"db\"", "\"redis\"");
-        assertThat(body).doesNotContain("MySQL", "version", "database\"");
+        assertThat(body).doesNotContain("MySQL", "PostgreSQL", "version", "database\"");
     }
 
     @Test

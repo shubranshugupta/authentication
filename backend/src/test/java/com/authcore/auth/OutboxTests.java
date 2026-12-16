@@ -164,7 +164,7 @@ class OutboxTests extends IntegrationTest {
 
             // Waiting for over an hour gets an error in the log.
             // In SQL: the app stores times in UTC, and a JDBC Timestamp would be local time.
-            jdbc.update("update outbox_messages set created_at = utc_timestamp(6) - interval 2 hour where id = ?", id);
+            jdbc.update("update outbox_messages set created_at = " + now() + " - " + interval(2, "hour") + " where id = ?", id);
             cleanup.run();
             assertThat(output.getOut()).contains("have waited in the outbox for more than an hour");
         } finally {
@@ -251,8 +251,8 @@ class OutboxTests extends IntegrationTest {
     /** Published that many days ago (in SQL: the app stores times in UTC). */
     private void insertPublished(String id, int daysAgo) {
         jdbc.update("insert into outbox_messages (id, type, payload, created_at, published_at, attempts) values "
-                + "(?, 'email', '{}', utc_timestamp(6) - interval ? day, utc_timestamp(6) - interval ? day, 0)",
-                id, daysAgo, daysAgo);
+                + "(?, 'email', '{}', " + now() + " - " + interval(daysAgo, "day") + ", " + now() + " - " + interval(daysAgo, "day") + ", 0)",
+                id);
     }
 
     private int rows(String to) {

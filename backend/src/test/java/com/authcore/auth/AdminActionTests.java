@@ -124,7 +124,7 @@ class AdminActionTests extends IntegrationTest {
     /** Also if it was locked in the database by hand. */
     @Test
     void accessTokensOfALockedUserAreRefused() throws Exception {
-        jdbc.update("update users set locked_at = utc_timestamp(6) where id = ?", user(email).getId());
+        jdbc.update("update users set locked_at = " + now() + " where id = ?", user(email).getId());
 
         getProfile(accessToken).andExpect(status().isUnauthorized());
     }

@@ -45,7 +45,7 @@ class CleanupTests extends IntegrationTest {
         Cookie phone = refreshCookie(email, PASSWORD);
         int userId = user(email).getId();
         long phoneSession = jdbc.queryForObject("select max(id) from user_sessions where user_id = ?", Long.class, userId);
-        jdbc.update("update user_sessions set expires_at = utc_timestamp(6) - interval 1 second where id = ?", phoneSession);
+        jdbc.update("update user_sessions set expires_at = " + now() + " - " + interval(1, "second") + " where id = ?", phoneSession);
 
         sessionCleanup.run();
 
@@ -62,10 +62,11 @@ class CleanupTests extends IntegrationTest {
         for (int i = 0; i < 250; i++) {
             String email = uniqueEmail();
             jdbc.update("insert into users (first_name, email, password, role, is_enabled, created_at, updated_at, token_version)"
-                    + " values ('x', ?, 'x', 'USER', 1, utc_timestamp(6), utc_timestamp(6), 0)", email);
+                    + " values ('x', ?, 'x', 'USER', true, " + now() + ", " + now() + ", 0)", email);
             int id = jdbc.queryForObject("select id from users where email = ?", Integer.class, email);
             jdbc.update("insert into user_sessions (user_id, ip, created_at, last_used_at, expires_at)"
-                    + " values (?, '127.0.0.1', utc_timestamp(6) - interval 9 day, utc_timestamp(6) - interval 8 day, utc_timestamp(6) - interval 1 day)", id);
+                    + " values (?, '127.0.0.1', " + now() + " - " + interval(9, "day") + ", " + now() + " - " + interval(8, "day")
+                    + ", " + now() + " - " + interval(1, "day") + ")", id);
             users.add(id);
         }
 
@@ -86,7 +87,7 @@ class CleanupTests extends IntegrationTest {
         login(email, PASSWORD).andExpect(status().isOk()); // a second device (no cookie)
         int userId = user(email).getId();
         long old = jdbc.queryForObject("select min(id) from known_devices where user_id = ?", Long.class, userId);
-        jdbc.update("update known_devices set last_seen_at = utc_timestamp(6) - interval 90 day - interval 1 second"
+        jdbc.update("update known_devices set last_seen_at = " + now() + " - " + interval(90, "day") + " - " + interval(1, "second")
                 + " where id = ?", old);
 
         sessionCleanup.run();
@@ -105,7 +106,8 @@ class CleanupTests extends IntegrationTest {
         Cookie first = refreshCookie(email, PASSWORD);
         Cookie second = nextCookie(first);
         Cookie third = nextCookie(second);
-        jdbc.update("update refresh_tokens set used_at = utc_timestamp(6) - interval 7 day - interval 1 minute where token_hash = ?", hash(first));
+        jdbc.update("update refresh_tokens set used_at = " + now() + " - " + interval(7, "day") + " - " + interval(1, "minute")
+                + " where token_hash = ?", hash(first));
 
         sessionCleanup.run();
 
@@ -123,7 +125,7 @@ class CleanupTests extends IntegrationTest {
         String valid = uniqueEmail();
         register(expired, PASSWORD).andExpect(status().isOk());
         register(valid, PASSWORD).andExpect(status().isOk());
-        jdbc.update("update one_time_tokens set expires_at = utc_timestamp(6) - interval 1 second where user_id = ?", user(expired).getId());
+        jdbc.update("update one_time_tokens set expires_at = " + now() + " - " + interval(1, "second") + " where user_id = ?", user(expired).getId());
 
         tokenCleanup.run();
 
@@ -144,7 +146,7 @@ class CleanupTests extends IntegrationTest {
         String email = uniqueEmail();
         registerVerifiedUserAndLogin(email);
         int userId = user(email).getId();
-        jdbc.update("update user_sessions set expires_at = utc_timestamp(6) - interval 1 second where user_id = ?", userId);
+        jdbc.update("update user_sessions set expires_at = " + now() + " - " + interval(1, "second") + " where user_id = ?", userId);
         CountDownLatch locked = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
 

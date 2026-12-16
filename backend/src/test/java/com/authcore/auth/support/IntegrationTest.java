@@ -23,6 +23,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -47,8 +48,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Base class for the integration tests: the whole application against real MySQL and
- * Redis (Testcontainers), called over HTTP through MockMvc.
+ * Base class for the integration tests: the whole application against a real database
+ * (MySQL, or PostgreSQL with -DDB_TYPE=postgresql), Redis and RabbitMQ (Testcontainers),
+ * called over HTTP through MockMvc.
  *
  * <p>Every subclass shares one Spring context, so the containers start once per run. Emails
  * go to the outbox, as in production, and are never sent: tests read links and codes from
@@ -261,9 +263,35 @@ public abstract class IntegrationTest {
         return matcher.group(1);
     }
 
+    // ---- SQL that MySQL and PostgreSQL write differently ------------------------------
+
+    /** The database's name, as its driver reports it: "MySQL" or "PostgreSQL". */
+    private static String databaseProduct;
+
+    /** True when the tests run on PostgreSQL, false on MySQL. */
+    protected boolean postgres() {
+        if (databaseProduct == null)
+            databaseProduct = jdbc.execute((ConnectionCallback<String>) c -> c.getMetaData().getDatabaseProductName());
+        return "PostgreSQL".equals(databaseProduct);
+    }
+
+    /** The current time as SQL. The app stores every time in UTC. */
+    protected String now() {
+        return postgres() ? "current_timestamp" : "utc_timestamp(6)";
+    }
+
+    /**
+     * A length of time as SQL, to add to a time or take from it:
+     * {@code "set expires_at = " + now() + " - " + interval(1, "day")}. The unit is second,
+     * minute, hour or day.
+     */
+    protected String interval(long amount, String unit) {
+        return postgres() ? "interval '" + amount + " " + unit + "'" : "interval " + amount + " " + unit;
+    }
+
     /** As if the last code had been sent a while ago, so that another one can be sent. */
     protected void waitOutTheCooldown(String email, TokenPurpose purpose) {
-        jdbc.update("update one_time_tokens set issued_at = issued_at - interval 61 second"
+        jdbc.update("update one_time_tokens set issued_at = issued_at - " + interval(61, "second")
                 + " where user_id = ? and purpose = ?", user(email).getId(), purpose.name());
     }
 

@@ -98,7 +98,7 @@ class SecurityEmailTests extends IntegrationTest {
     void aDeviceUnseenFor90DaysIsNewAgain() throws Exception {
         String email = registeredUser();
         Cookie device = deviceCookie(login(email, PASSWORD, null, "Firefox"));
-        jdbc.update("update known_devices set last_seen_at = utc_timestamp(6) - interval 91 day where user_id = ?",
+        jdbc.update("update known_devices set last_seen_at = " + now() + " - " + interval(91, "day") + " where user_id = ?",
                 user(email).getId());
 
         login(email, PASSWORD, device, "Firefox").andExpect(status().isOk());
@@ -113,7 +113,7 @@ class SecurityEmailTests extends IntegrationTest {
     @Test
     void theFirstLoginOfAnOlderAccountIsEmailed() throws Exception {
         String email = registeredUser();
-        jdbc.update("update users set created_at = utc_timestamp(6) - interval 2 day where email = ?", email);
+        jdbc.update("update users set created_at = " + now() + " - " + interval(2, "day") + " where email = ?", email);
 
         login(email, PASSWORD, null, "Firefox").andExpect(status().isOk());
 
@@ -261,7 +261,7 @@ class SecurityEmailTests extends IntegrationTest {
         Cookie stolen = refreshCookie(login(email, PASSWORD, null, "Firefox"));
         nextCookie(stolen);
         // Past the grace period for two tabs.
-        jdbc.update("update refresh_tokens set used_at = used_at - interval 11 second where used_at is not null"
+        jdbc.update("update refresh_tokens set used_at = used_at - " + interval(11, "second") + " where used_at is not null"
                 + " and session_id in (select id from user_sessions where user_id = ?)", user(email).getId());
 
         refresh(stolen).andExpect(status().isUnauthorized());

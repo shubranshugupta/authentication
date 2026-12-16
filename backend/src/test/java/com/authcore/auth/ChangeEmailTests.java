@@ -429,8 +429,8 @@ class ChangeEmailTests extends IntegrationTest {
 
     /** As if it had been sent 8 days ago. */
     private void expireUndoLink(String email) {
-        jdbc.update("update one_time_tokens set expires_at = expires_at - interval 8 day, issued_at = issued_at"
-                + " - interval 8 day where purpose = 'EMAIL_CHANGE_UNDO' and user_id = ?", user(email).getId());
+        jdbc.update("update one_time_tokens set expires_at = expires_at - " + interval(8, "day") + ", issued_at = issued_at"
+                + " - " + interval(8, "day") + " where purpose = 'EMAIL_CHANGE_UNDO' and user_id = ?", user(email).getId());
     }
 
     private void assertNoEmail(String to, String subject) throws Exception {

@@ -27,13 +27,13 @@ class TraceIdTests extends IntegrationTest {
     @Test
     void aFiveHundredNamesItsTraceIdAndTheLogHasIt(CapturedOutput output) throws Exception {
         String email = uniqueEmail();
-        jdbc.execute("rename table one_time_tokens to one_time_tokens_hidden");
+        jdbc.execute("alter table one_time_tokens rename to one_time_tokens_hidden");
         String body;
         try {
             body = register(email, PASSWORD).andExpect(status().isInternalServerError())
                     .andReturn().getResponse().getContentAsString();
         } finally {
-            jdbc.execute("rename table one_time_tokens_hidden to one_time_tokens");
+            jdbc.execute("alter table one_time_tokens_hidden rename to one_time_tokens");
         }
 
         Matcher traceId = TRACE_ID.matcher(body);
