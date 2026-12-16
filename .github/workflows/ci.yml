@@ -1,6 +1,7 @@
 # Builds and tests every push to main and every pull request (F4).
-# The tests start MySQL, Redis and Mailpit with Testcontainers: GitHub's Ubuntu runners
-# have Docker.
+# The tests start their database, Redis and RabbitMQ with Testcontainers: GitHub's Ubuntu
+# runners have Docker. The backend's tests and the end-to-end tests run twice, once on MySQL
+# and once on PostgreSQL (DB_TYPE).
 name: CI
 
 on:
@@ -18,9 +19,18 @@ concurrency:
 
 jobs:
   test:
-    name: Build and test
+    name: Build and test (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      # Both run to the end: a failure on one database says more next to the other's result.
+      fail-fast: false
+      matrix:
+        include:
+          - database: mysql
+            name: MySQL
+          - database: postgresql
+            name: PostgreSQL
     # The backend lives in backend/; the frontend has its own job below.
     defaults:
       run:
@@ -36,13 +46,13 @@ jobs:
           cache-dependency-path: backend/pom.xml
 
       - name: Build and run the tests
-        run: ./mvnw -B verify
+        run: ./mvnw -B verify -DDB_TYPE=${{ matrix.database }}
 
       - name: Keep the test reports of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-reports
+          name: test-reports-${{ matrix.database }}
           path: backend/target/surefire-reports/
           retention-days: 7
 
@@ -114,13 +124,27 @@ jobs:
       - run: npm run build
 
   e2e:
-    name: End-to-end
+    name: End-to-end (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: mysql
+            name: MySQL
+            compose: -f docker-compose.yml
+            service: mysql
+          - database: postgresql
+            name: PostgreSQL
+            compose: -f docker-compose.yml -f docker-compose.postgres.yml
+            service: postgres
     env:
       # A listed email registers as an admin, so the tests can check the admin pages too.
       AUTH_ADMIN_EMAILS: e2e-admin@example.com
       E2E_ADMIN_EMAIL: e2e-admin@example.com
+      # Read by the backend: its dev profile then connects to compose's MySQL or PostgreSQL.
+      DB_TYPE: ${{ matrix.database }}
     steps:
       - uses: actions/checkout@v7
 
@@ -149,8 +173,8 @@ jobs:
       # The backend's own defaults match docker-compose.yml, at the repository's root: no
       # env.properties needed. Its emails go through RabbitMQ to the notification service
       # (built from its Dockerfile here), which sends them to Mailpit.
-      - name: Start MySQL, Redis, Mailpit, RabbitMQ and the notification service
-        run: docker compose up -d --wait mysql redis mailpit rabbitmq notification
+      - name: Start ${{ matrix.name }}, Redis, Mailpit, RabbitMQ and the notification service
+        run: docker compose ${{ matrix.compose }} up -d --wait ${{ matrix.service }} redis mailpit rabbitmq notification
 
       - name: Build the backend
         working-directory: backend
@@ -179,13 +203,13 @@ jobs:
 
       - name: Keep the notification service's log of a failed run
         if: failure()
-        run: docker compose logs notification > "$RUNNER_TEMP/notification.log" 2>&1
+        run: docker compose ${{ matrix.compose }} logs notification > "$RUNNER_TEMP/notification.log" 2>&1
 
       - name: Keep the report and the logs of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.database }}
           path: |
             frontend/playwright-report/
             frontend/test-results/

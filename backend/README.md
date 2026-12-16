@@ -3,7 +3,7 @@
 [![CI](https://github.com/shubranshugupta/authentication/actions/workflows/ci.yml/badge.svg)](https://github.com/shubranshugupta/authentication/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
 
-AuthCore is a stand-alone authentication service: a REST API that handles sign-up, login and everything around them, so that your apps don't have to. It's built with Spring Boot 4 and Java 21, stores its data in MySQL, uses Redis for rate limits, and hands its emails to the [notification service](../notification-service/) through RabbitMQ.
+AuthCore is a stand-alone authentication service: a REST API that handles sign-up, login and everything around them, so that your apps don't have to. It's built with Spring Boot 4 and Java 21, stores its data in MySQL or PostgreSQL, uses Redis for rate limits, and hands its emails to the [notification service](../notification-service/) through RabbitMQ.
 
 It covers:
 - **Accounts:** registration with email verification, password reset, email change, account deletion.
@@ -51,10 +51,10 @@ This folder is the backend: an API only. The web app that uses it is next to it,
 - Health checks and Prometheus metrics, on a separate port, and alert rules for the email path ([deploy/](../deploy/README.md)).
 - JSON logs with a trace id per request, and an audit log of security events.
 - OpenAPI documentation with Swagger UI.
-- Flyway database migrations.
+- MySQL or PostgreSQL, picked with one setting (`DB_TYPE`), with Flyway migrations for each.
 - A Docker image, and CI with CodeQL and Dependabot.
 
-**Built with:** Spring Boot 4.2 (Spring Security, Spring Data JPA, Spring AMQP, Actuator), Java 21, MySQL 8.4 with Flyway, Redis 7.4, RabbitMQ 4, jjwt, Bouncy Castle (Argon2), springdoc-openapi, and Testcontainers for the tests.
+**Built with:** Spring Boot 4.2 (Spring Security, Spring Data JPA, Spring AMQP, Actuator), Java 21, MySQL 8.4 or PostgreSQL 14+ with Flyway, Redis 7.4, RabbitMQ 4, jjwt, Bouncy Castle (Argon2), springdoc-openapi, and Testcontainers for the tests.
 
 ## Quick start
 
@@ -91,6 +91,7 @@ docker compose --env-file env.properties up -d
 ```
 
 - MySQL is on port **3307**, so it doesn't clash with a MySQL already installed on your machine. Redis is on 6379.
+- **For PostgreSQL instead,** add `DB_TYPE=postgresql` to `env.properties`, and start compose with the PostgreSQL file too: `docker compose -f ../docker-compose.yml -f ../docker-compose.postgres.yml --env-file env.properties up -d`. PostgreSQL is then on port **5433**, and MySQL doesn't start.
 - [Mailpit](https://mailpit.axllent.org) catches every email. Its inbox is at **http://localhost:8025**.
 - **The [notification service](../notification-service/) sends the emails.** The app publishes them to RabbitMQ (web UI: http://localhost:15672, `guest`/`guest`), and the service sends them to Mailpit. Its image is built the first time, which takes a few minutes. In development, both use the same built-in key.
 - Everything listens on `127.0.0.1` only.
@@ -152,9 +153,12 @@ Every setting is an environment variable. In development, the app also reads `en
 | Setting | Default | What it's for |
 |---|---|---|
 | **Database** | | |
-| `DB_HOST`, `DB_PORT` | `localhost`, `3307` (dev); `3306` in prod | MySQL. `DB_HOST` is **required** in prod. |
+| `DB_TYPE` | `mysql` | `mysql` (8.4 or newer) or `postgresql` (14 or newer). Anything else stops the startup. |
+| `DB_HOST`, `DB_PORT` | `localhost` (dev); the port by type: `3307` or `5433` in dev, `3306` or `5432` in prod | `DB_HOST` is **required** in prod. |
 | `DB_DATABASE`, `DB_USER`, `DB_PASSWORD` | `auth` (dev) | **Required** in prod. |
-| `DB_POOL_SIZE` | `10` | Connections per server. All servers together must stay below MySQL's `max_connections`. |
+| `DB_SSL_MODE` | the driver's: TLS when the server offers it, certificate unchecked | `disabled`, `preferred`, `required`, `verify-ca` or `verify-identity`, passed to the driver as its own parameter. Use `required` or `verify-identity` when the database is reached over a network. |
+| `DB_URL` | none | A whole JDBC URL that replaces the settings above, for anything they can't say, such as a private CA's certificate (`?sslrootcert=...` for PostgreSQL). |
+| `DB_POOL_SIZE` | `10` | Connections per server. All servers together must stay below the database's `max_connections` (MySQL: 151, PostgreSQL: 100 by default). |
 | **Redis** | | |
 | `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` | Rate-limit counters. `REDIS_HOST` is **required** in prod. |
 | `REDIS_PASSWORD` | none | **Required** in prod. |
@@ -426,7 +430,7 @@ docker build -t authcore .
 
 The image runs the `prod` profile as a non-root user, so it needs every **required** setting from [Configuration](#configuration), and a RabbitMQ with the notification service for its emails. The API listens on 8080, and health checks and metrics on 8081. Released images are on Docker Hub (the repository's `release.yml` publishes them for each version tag).
 
-To try the image locally next to MySQL, Redis, Mailpit, RabbitMQ and the notification service, run this. It also builds and starts the web app's image, at http://localhost:3000. Stop the apps you run by hand (backend, notification service, `npm run dev`) first, since they use the same ports.
+To try the image locally next to MySQL, Redis, Mailpit, RabbitMQ and the notification service, run this (for PostgreSQL, add `-f ../docker-compose.yml -f ../docker-compose.postgres.yml` after `docker compose`). It also builds and starts the web app's image, at http://localhost:3000. Stop the apps you run by hand (backend, notification service, `npm run dev`) first, since they use the same ports.
 
 ```bash
 docker compose --env-file env.properties --profile app up -d --build
@@ -437,8 +441,8 @@ The web app's image is described in the [frontend README](../frontend/README.md#
 ### Checklist
 
 - **Set every required setting.** Generate new keys for production, and back up `TOTP_ENCRYPTION_KEY`. Set `CORS_ALLOWED_ORIGINS` to your web app's origin: its default is the development servers on `localhost`.
-- **Back up the database** (MySQL: users, sessions, two-factor secrets, the outbox), and test a restore. Without `TOTP_ENCRYPTION_KEY`, a restored database's two-factor secrets can't be read.
-- **Keep MySQL, Redis and RabbitMQ on a private network.** The app connects to MySQL with TLS when the server offers it, without checking its certificate (MySQL Connector/J's default); Redis TLS is `REDIS_SSL_ENABLED`, RabbitMQ's is on by default.
+- **Back up the database** (users, sessions, two-factor secrets, the outbox), and test a restore. Without `TOTP_ENCRYPTION_KEY`, a restored database's two-factor secrets can't be read.
+- **Keep the database, Redis and RabbitMQ on a private network.** Set `DB_SSL_MODE=verify-identity` (or at least `required`) when the database is reached over a network: by default the drivers use TLS when the server offers it, without checking its certificate. Redis TLS is `REDIS_SSL_ENABLED`, RabbitMQ's is on by default.
 - **Keep the management port (8081) internal.** It needs no login. Don't route it through your reverse proxy.
 - **Behind a reverse proxy, set `FORWARD_HEADERS_STRATEGY=native`.** Otherwise every user shares the proxy's IP address, and so its rate limits. Without a proxy, keep `none`, or clients could fake their address.
 - **Web app on a different domain** from the API: set `AUTH_COOKIE_SAME_SITE=None` (this needs HTTPS), and list the app's origin in `CORS_ALLOWED_ORIGINS`.
@@ -498,15 +502,28 @@ Several servers can run it at the same time.
 ./mvnw verify
 ```
 
-The integration tests start real MySQL and Redis containers with [Testcontainers](https://testcontainers.com), so Docker must be running. They don't need `env.properties`, and they never send real emails.
+The integration tests start a real database and Redis in containers with [Testcontainers](https://testcontainers.com), so Docker must be running. They don't need `env.properties`, and they never send real emails.
 
-They also start RabbitMQ, and read the emails from the outbox, rendered with the notification service's own templates. Nothing is sent. GitHub Actions runs them on every pull request and every push to `main`, and also builds the Docker image. CodeQL scans the code, and Dependabot proposes dependency updates.
+They run on MySQL. For PostgreSQL:
+
+```bash
+./mvnw verify -DDB_TYPE=postgresql
+```
+
+`SchemaParityTests` starts both databases in either case, and checks that their migrations build the same schema.
+
+They also start RabbitMQ, and read the emails from the outbox, rendered with the notification service's own templates. Nothing is sent. GitHub Actions runs them on both databases on every pull request and every push to `main`, and also builds the Docker image. CodeQL scans the code, and Dependabot proposes dependency updates.
 
 ### Database migrations
 
-[Flyway](https://documentation.red-gate.com/flyway) owns the schema: the migrations in `src/main/resources/db/migration` run at startup, and Hibernate only validates the result. Every schema change needs a new file (`V18__...sql`, and so on). **Never edit or delete a migration that has already run.** Databases that ran it refuse to start without it.
+[Flyway](https://documentation.red-gate.com/flyway) owns the schema, and Hibernate only validates the result. Each database has its own folder, and Flyway runs the one in use:
 
-To see the whole schema in one place, read [`src/main/resources/db/schema.sql`](src/main/resources/db/schema.sql): every table as it stands after all the migrations, with what each column is for. Nothing runs it, so update it when you add a migration.
+- [`db/migration/mysql`](src/main/resources/db/migration/mysql/)
+- [`db/migration/postgresql`](src/main/resources/db/migration/postgresql/)
+
+`V1__schema.sql` in each is the whole schema, with what every table and column is for: read the MySQL one to see it in one place.
+
+**Every schema change is a new migration in both folders,** with the next number (`V2__...sql`, and so on) and the same meaning. `SchemaParityTests` fails if the two databases end up different. **Never edit or delete a migration that has already run.** Databases that ran it refuse to start without it.
 
 ### Project structure
 

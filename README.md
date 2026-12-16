@@ -28,11 +28,11 @@
 
 Authentication looks simple until you build it: tokens that can be revoked, refresh tokens that can be stolen, codes that can be guessed, emails that reveal who has an account, and an admin who locks someone out by accident. AuthCore handles those cases, in three parts that run on their own:
 
-- **[`backend/`](backend/)**: the API. Spring Boot 4 and Java 21, with MySQL for data, Redis for rate limits, and RabbitMQ to hand its emails on. Any app can use it: a web app, a mobile app or another service.
+- **[`backend/`](backend/)**: the API. Spring Boot 4 and Java 21, with MySQL or PostgreSQL for data, Redis for rate limits, and RabbitMQ to hand its emails on. Any app can use it: a web app, a mobile app or another service.
 - **[`frontend/`](frontend/)**: the web app. React 19 and TypeScript, with a page for everything the API does, from the first sign-up to the admin pages. It works on phones, in light and dark mode, and from the keyboard alone.
 - **[`notification-service/`](notification-service/)**: sends the emails. Spring Boot 4, reading the API's messages from RabbitMQ, rendering them from its templates and sending them over SMTP, with retries while the mail server is down.
 
-They're tested on their own and together: unit tests in each part, integration tests against real MySQL, Redis and RabbitMQ, contract tests that keep the API's email messages and the notification service in step, and end-to-end tests that drive a real browser through the web app against the real API.
+They're tested on their own and together: unit tests in each part, integration tests against real MySQL or PostgreSQL, Redis and RabbitMQ, contract tests that keep the API's email messages and the notification service in step, and end-to-end tests that drive a real browser through the web app against the real API.
 
 ## Screenshots
 
@@ -112,7 +112,7 @@ The people in the screenshots are made up.
 - Health checks and Prometheus metrics on a separate port, alert rules for the email path, and a [runbook](notification-service/RUNBOOK.md) for when they fire.
 - JSON logs with a trace ID per request.
 - OpenAPI documentation with Swagger UI.
-- Flyway database migrations.
+- MySQL or PostgreSQL, picked with one setting (`DB_TYPE`), with Flyway migrations for each and a test that keeps their schemas the same.
 - A Docker image for each part: the API, the notification service, and the web app served by nginx with strict security headers.
 - A script that sets up RabbitMQ for production with a user per service, each allowed only what it needs.
 - Releases published to Docker Hub for amd64 and arm64 when a version is tagged.
@@ -124,7 +124,7 @@ The people in the screenshots are made up.
 flowchart LR
     user([User]) --> web["Web app<br/>React · port 3000"]
     web -- "JSON over HTTPS<br/>access token in memory<br/>refresh token in an HttpOnly cookie" --> api["REST API<br/>Spring Boot · port 8080"]
-    api --> mysql[("MySQL<br/>users, sessions,<br/>codes, email outbox")]
+    api --> db[("MySQL or PostgreSQL<br/>users, sessions,<br/>codes, email outbox")]
     api --> redis[("Redis<br/>rate limits")]
     api -- "emails, through<br/>the outbox" --> rabbit[["RabbitMQ"]]
     rabbit --> notification["Notification service<br/>Spring Boot"]
@@ -150,7 +150,7 @@ The [backend README](backend/README.md#how-it-works) explains each part in detai
 |---|---|---|---|
 | Language | Java 21 | Java 21 | TypeScript (strict) |
 | Framework | Spring Boot 4.2: Spring Security, Spring Data JPA, Actuator | Spring Boot 4.2: Spring Mail, Actuator | React 19, React Router |
-| Data | MySQL 8.4 with Flyway, Redis 7.4 | Redis 7.4, to skip repeats | TanStack Query |
+| Data | MySQL 8.4 or PostgreSQL 14+, with Flyway; Redis 7.4 | Redis 7.4, to skip repeats | TanStack Query |
 | Messaging | Spring AMQP, RabbitMQ 4 | Spring AMQP, RabbitMQ 4 | |
 | Forms and validation | Jakarta Bean Validation | Jakarta Bean Validation | React Hook Form, Zod |
 | UI | | Thymeleaf for the emails | Tailwind CSS 4, shadcn/ui (Radix) |
@@ -172,7 +172,7 @@ docker compose --env-file env.properties up -d
 ./mvnw spring-boot:run
 ```
 
-`docker compose` starts MySQL, Redis, RabbitMQ, the notification service (its image is built the first time, which takes a few minutes) and [Mailpit](https://mailpit.axllent.org), which catches every email. The API runs at http://localhost:8080, with interactive docs at http://localhost:8080/swagger-ui.html. The [backend README](backend/README.md#quick-start) explains each step, including how to generate the two keys.
+`docker compose` starts MySQL, Redis, RabbitMQ, the notification service (its image is built the first time, which takes a few minutes) and [Mailpit](https://mailpit.axllent.org), which catches every email. The API runs at http://localhost:8080, with interactive docs at http://localhost:8080/swagger-ui.html. The [backend README](backend/README.md#quick-start) explains each step, including how to generate the two keys, and how to use PostgreSQL instead of MySQL.
 
 **2. Start the web app**, in a second terminal:
 
@@ -198,6 +198,12 @@ docker compose --env-file backend/env.properties --profile app up -d --build
 ```
 
 The web app is at http://localhost:3000, the API at http://localhost:8080 and Mailpit at http://localhost:8025.
+
+**With PostgreSQL instead of MySQL,** add the PostgreSQL compose file. MySQL then doesn't start:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml --env-file backend/env.properties --profile app up -d --build
+```
 
 | Image | Build | Serves | Main settings |
 |---|---|---|---|
@@ -243,12 +249,13 @@ The first release creates the `authcore` repository on Docker Hub if it doesn't 
 | What | Where | Command |
 |---|---|---|
 | Backend unit and integration tests, against real MySQL, Redis and RabbitMQ | `backend/` | `./mvnw verify` |
+| The same, against PostgreSQL | `backend/` | `./mvnw verify -DDB_TYPE=postgresql` |
 | Notification service tests, against real RabbitMQ and Redis | `notification-service/` | `./mvnw verify` |
 | Web app unit tests, against a fake backend | `frontend/` | `npm test -- --run` |
 | End-to-end tests: the web app in Chromium against the real backend, with emails sent through the notification service | `frontend/` | `npm run e2e` |
 | The alert rules, with `promtool` | `deploy/prometheus/` | `promtool test rules alerts_test.yml` |
 
-Both Java services test against the sample messages in `contracts/email/`, so a change to the message on one side fails the other's tests too. CI runs all of the above on every pull request and every push to `main`, and builds the three Docker images. The end-to-end tests need the backend and its Docker services running: see the [frontend README](frontend/README.md#end-to-end-tests).
+Both Java services test against the sample messages in `contracts/email/`, so a change to the message on one side fails the other's tests too. CI runs all of the above on every pull request and every push to `main` (the backend and end-to-end tests once on each database), and builds the three Docker images. The end-to-end tests need the backend and its Docker services running: see the [frontend README](frontend/README.md#end-to-end-tests).
 
 ## Project structure
 
@@ -256,7 +263,7 @@ Both Java services test against the sample messages in `contracts/email/`, so a 
 authentication/
 ├── backend/                 The REST API
 │   ├── src/main/java/       One package per area: auth, user, session, token, mfa, social, ratelimit, audit, notification, ...
-│   ├── src/main/resources/  Configuration and Flyway migrations
+│   ├── src/main/resources/  Configuration, and the Flyway migrations for MySQL and for PostgreSQL
 │   └── Dockerfile
 ├── frontend/                The web app
 │   ├── src/features/        The pages: auth, account, sessions, admin
@@ -268,6 +275,7 @@ authentication/
 ├── contracts/email/         Sample email messages both services are tested against
 ├── deploy/                  RabbitMQ setup (users, plugins), Prometheus alert rules and their tests
 ├── docker-compose.yml       MySQL, Redis, Mailpit, RabbitMQ and the notification service; with --profile app, the API and web app too
+├── docker-compose.postgres.yml  On top of it: PostgreSQL instead of MySQL
 ├── docs/images/             The screenshots in this README
 └── .github/                 CI, releases to Docker Hub, CodeQL and Dependabot
 ```
