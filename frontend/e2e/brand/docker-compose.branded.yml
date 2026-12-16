@@ -1,0 +1,10 @@
+# CI's branded end-to-end run: the notification service with the brand in this folder.
+# Added after docker-compose.yml, whose folder its paths are relative to:
+#   docker compose -f docker-compose.yml -f frontend/e2e/brand/docker-compose.branded.yml up -d
+services:
+  notification:
+    environment:
+      EMAIL_LOGO_PATH: /brand/logo.png
+      TEMPLATES_PATH: /brand/templates
+    volumes:
+      - ./frontend/e2e/brand:/brand:ro

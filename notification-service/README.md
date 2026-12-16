@@ -63,15 +63,17 @@ The contract with the auth service. Publish to the exchange `authcore.notificati
 
 ### Templates
 
-One sample per template, with every value it uses, is in [`../contracts/email/`](../contracts/email/). The tests render every sample, and fail if a template uses a value its sample doesn't have.
+One sample per template, with every value it uses, is in [`../contracts/email/`](../contracts/email/). The tests render every sample, and fail if a template uses a value its sample doesn't have. Every template also gets `appName` (`APP_NAME`) and the logo, as `cid:logo`.
+
+**Your own brand:** set `APP_NAME`, a logo (`EMAIL_LOGO_PATH`) and, if you like, your own templates (`TEMPLATES_PATH`). The built-in ones are used for any you don't replace. How, and what each template gets: [TEMPLATES.md](TEMPLATES.md).
 
 | Template | Subject (from the auth service) | Values |
 |---|---|---|
 | `verify_registration_email` | Verify Email | `firstName`, `lastName`, `token` (a link), `validFor`, `frontendUrl` |
 | `password_reset_email` | Password Reset | `firstName`, `lastName`, `token` (8 digits), `validFor`, `frontendUrl` |
 | `delete_account_email` | Delete Account | the same |
-| `change_email_email` | Confirm your new AuthCore email | the same |
-| `email_changed_email` | Your AuthCore email was changed | the same (with `token` a link), plus `newEmail`, `when`, `ip`, `device` |
+| `change_email_email` | Confirm your new `APP_NAME` email | the same |
+| `email_changed_email` | Your `APP_NAME` email was changed | the same (with `token` a link), plus `newEmail`, `when`, `ip`, `device` |
 | `security_alert_email` | depends on the alert | `firstName`, `lastName`, `heading`, `message`, `advice`, `when`, `ip`, `device`, `frontendUrl` |
 
 ## Running it
@@ -137,11 +139,14 @@ In prod, mail must use TLS (STARTTLS on port 587).
 | `REDIS_PASSWORD`, `REDIS_SSL_ENABLED` | none, `false` | the password is **required** in prod |
 | `MAIL_HOST`, `MAIL_PORT` | Mailpit: `localhost`, `1025`; in prod port `587` | **required** in prod |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | `dev` | **required** in prod |
-| `MAIL_FROM`, `MAIL_FROM_NAME` | `noreply@authcore.local`, `AuthCore` | `MAIL_FROM` is **required** in prod |
+| `MAIL_FROM`, `MAIL_FROM_NAME` | `noreply@authcore.local`, `APP_NAME` | `MAIL_FROM` is **required** in prod |
+| `APP_NAME` | `AuthCore` | your app's name in the emails; the same as the auth service's ([TEMPLATES.md](TEMPLATES.md)) |
+| `EMAIL_LOGO_PATH` | AuthCore's logo | a PNG or JPEG file, at most 1 MB, shown at the top of every email |
+| `TEMPLATES_PATH` | none: the built-in templates | a folder of templates that replace the built-in ones of the same name |
 | `NOTIFICATION_RETRY_DELAYS` | `10s,1m,10m` | the wait before each new try |
 | `MANAGEMENT_PORT` | `8082` | health checks and metrics; keep it inside your network |
 
-In `prod` (`SPRING_PROFILES_ACTIVE=prod`, the Docker image's default), the app doesn't start if a required setting is missing, and names every missing one. Logs are JSON, and email needs TLS.
+In `prod` (`SPRING_PROFILES_ACTIVE=prod`, the Docker image's default), the app doesn't start if a required setting is missing, and names every missing one. Logs are JSON, and email needs TLS. It doesn't start either if the logo or a template in `TEMPLATES_PATH` is wrong, and says what to fix.
 
 ## Health and metrics
 

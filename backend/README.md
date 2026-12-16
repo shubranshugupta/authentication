@@ -27,7 +27,7 @@ This folder is the backend: an API only. The web app that uses it is next to it,
 ## Features
 
 **Accounts**
-- Registration with an emailed verification link.
+- Registration with an emailed verification link, and an optional CAPTCHA (Cloudflare Turnstile).
 - Password reset, email change and account deletion, each confirmed with an emailed 8-digit code.
 - Emailed codes and links are stored only as hashes. Each works once, expires, and stops working after 5 wrong guesses.
 - An email change sends an undo link to the old address, which works for 7 days.
@@ -38,6 +38,7 @@ This folder is the backend: an API only. The web app that uses it is next to it,
 - One session per device. Users can list their sessions and log out of any of them, or all.
 - Optional two-factor authentication: codes from an authenticator app at every login, plus recovery codes. The secrets are encrypted.
 - Optional sign-in with Google, using OpenID Connect with PKCE.
+- Your app's name (`APP_NAME`) in the email subjects, authenticator apps and the API docs. Every lifetime (tokens, sessions, codes, links) is set in `application.yml`.
 
 **Protection**
 - Passwords are hashed with Argon2id, using OWASP's settings. Older bcrypt hashes still work, and are upgraded at the user's next login.
@@ -166,7 +167,7 @@ Every setting is an environment variable. In development, the app also reads `en
 | **Keys** | | |
 | `JWT_SECRET_KEY` | none | **Required.** Signs the access tokens: base64, at least 32 bytes. |
 | `TOTP_ENCRYPTION_KEY` | none | **Required.** Encrypts the two-factor secrets: base64, exactly 32 bytes. If it changes or is lost, everyone's two-factor codes stop working. |
-| `JWT_ISSUER`, `JWT_AUDIENCE` | `authcore` | The tokens' `iss` and `aud` claims. Tokens with other values are refused. |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | `APP_NAME`, `authcore` | The tokens' `iss` and `aud` claims. Tokens with other values are refused, so changing either logs everyone out. |
 | **Email** | | |
 | `NOTIFICATION_PAYLOAD_KEY` | a built-in key in dev; none in prod | Encrypts the codes and links in each email message. Base64, exactly 32 bytes, the same as the [notification service](../notification-service/)'s. **Required** in prod. |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT` | `localhost`, `5672` (dev); in prod `5671` with TLS | The broker the emails go through. `RABBITMQ_HOST` is **required** in prod. |
@@ -177,16 +178,32 @@ Every setting is an environment variable. In development, the app also reads `en
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | The browser apps allowed to call the API: exact origins, comma-separated, never `*`. The default is for development, in prod too: **set it** to your web app's origin. |
 | `AUTH_COOKIE_SECURE` | `true` | The cookies' `Secure` flag. Browsers accept secure cookies from `http://localhost`, so keep it on. |
 | `AUTH_COOKIE_SAME_SITE` | `Strict` | `None` if the web app runs on a different domain from the API (needs HTTPS). |
+| **Your brand** | | |
+| `APP_NAME` | `AuthCore` | Your app's name, in the email subjects and the API docs' title. Give the [notification service](../notification-service/) and the web app the same one. At most 64 characters, no line breaks. |
+| `TOTP_ISSUER` | `APP_NAME` | The name authenticator apps show for the account. |
 | **Optional features** | | |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty: Google sign-in is off | See [Sign in with Google](#sign-in-with-google). |
+| `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | empty: no CAPTCHA | See [The CAPTCHA on registration](#the-captcha-on-registration). |
 | `AUTH_ADMIN_EMAILS` | empty | Comma-separated emails that become admins. See [Admin endpoints](#admin-endpoints). |
-| `TOTP_ISSUER` | `AuthCore` | The name authenticator apps show for the account. |
 | **Server** | | |
 | `SERVER_PORT` | `8080` | The API. |
 | `MANAGEMENT_PORT` | `8081` | Health checks and metrics. Must differ from `SERVER_PORT`. |
 | `FORWARD_HEADERS_STRATEGY` | `none` | `native` behind a reverse proxy. See [Running in production](#running-in-production). |
 | `API_DOCS_ENABLED` | `true`; `false` in prod | `/v3/api-docs` and Swagger UI. |
 | `CLEANUP_CRON` | `0 7 * * * *`, hourly | When expired sessions, tokens and old devices are deleted. |
+
+**Lifetimes** aren't environment variables: they're in [`application.yml`](src/main/resources/application.yml), under `auth.lifetimes`, written like `15m`, `24h` or `7d`. Change them there and rebuild, or override one with an environment variable named like Spring's properties (dots become `_`, dashes go), e.g. `AUTH_LIFETIMES_ACCESSTOKEN=10m`. The app doesn't start if one is 0, or if a session could stay unused longer than it lasts at most. The emails and the web app say the lifetimes as they're set (the web app reads them from `GET /api/v1/auth/settings`).
+
+| Setting | Default | What it is |
+|---|---|---|
+| `access-token` | `15m` | An access token (JWT) |
+| `session-idle`, `session-max` | `7d`, `30d` | A session without use, and at most after the login |
+| `remembered-device` | `90d` | A device not seen for this long gets a "new sign-in" email again |
+| `verification-link` | `24h` | The link that verifies an email |
+| `password-reset-code`, `account-deletion-code`, `email-change-code` | `15m`, `10m`, `15m` | The emailed codes |
+| `email-change-undo-link` | `7d` | The link that undoes an email change |
+| `two-factor-login` | `5m` | The time to type the two-factor code at login |
+| `google-sign-in`, `google-sign-in-handover` | `5m`, `1m` | The time to sign in at Google, and the code the web app exchanges after |
 
 ## Emails
 
@@ -206,7 +223,7 @@ This section is for client developers: the rules your web or mobile app has to f
 
 ### Tokens and sessions
 
-- Every login opens a **session**. It ends after 7 days without use, 30 days after the login, or when the user logs out of it.
+- Every login opens a **session**. It ends after 7 days without use, 30 days after the login, or when the user logs out of it (the default [lifetimes](#configuration)).
 - The **access token** lasts 15 minutes. Send it as `Authorization: Bearer <token>`. Its claims are:
   - `sub`, the user's id;
   - `sid`, the session;
@@ -225,7 +242,7 @@ This section is for client developers: the rules your web or mobile app has to f
 
 ### Emailed codes and links
 
-| Email | Contains | Valid for |
+| Email | Contains | Valid for, by default |
 |---|---|---|
 | Verify your email | a link to `FRONTEND_URL/verify-email?token=...` | 24 hours |
 | Password reset | an 8-digit code | 15 minutes |
@@ -286,7 +303,7 @@ Optional for every user. An authenticator app (Google Authenticator, Authy, 1Pas
 
 ### Sign in with Google
 
-On when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; `GET /api/v1/auth/providers` answers `{"google": true}` then, so the login page knows whether to show the button. In the [Google Cloud console](https://console.cloud.google.com), create an OAuth client of type **Web application** with this redirect URI: `http://localhost:8080/api/v1/auth/oauth2/callback/google` in development, `https://<your API host>/api/v1/auth/oauth2/callback/google` in production.
+On when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; `GET /api/v1/auth/settings` answers `"google": true` then, so the login page knows whether to show the button. In the [Google Cloud console](https://console.cloud.google.com), create an OAuth client of type **Web application** with this redirect URI: `http://localhost:8080/api/v1/auth/oauth2/callback/google` in development, `https://<your API host>/api/v1/auth/oauth2/callback/google` in production.
 
 1. Your web app sends the browser to `GET /api/v1/auth/oauth2/authorization/google`. This is a page navigation, not `fetch`.
 2. After Google, the browser comes back to `FRONTEND_URL/login/google#code=...`, or `#error=...`.
@@ -303,6 +320,15 @@ On when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; `GET /api/v1/auth
   - `OTHER_GOOGLE_ACCOUNT`: the account is linked to a different Google account;
   - `EMAIL_UNAVAILABLE`: an email change to this address can still be undone;
   - `GOOGLE_SIGN_IN_FAILED`: cancelled, too old, or tampered with.
+
+### The CAPTCHA on registration
+
+Registration is open to anyone. To keep bots from making accounts, turn on a CAPTCHA, [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/): most people pass it without doing anything.
+
+1. In Cloudflare's dashboard, add a Turnstile widget for your web app's domain, and set its two keys as `CAPTCHA_SITE_KEY` and `CAPTCHA_SECRET_KEY`.
+2. Start the web app's image with `CAPTCHA_ENABLED=true`, so its Content Security Policy lets Turnstile load.
+
+`GET /api/v1/auth/settings` then gives the site key, and `POST /api/v1/auth/register` needs `captchaToken`, the token the widget gives. A missing, wrong or used token is `400 CAPTCHA_FAILED`; while Cloudflare can't be reached, or refuses the secret key, it's `503 CAPTCHA_UNAVAILABLE` with `Retry-After`. Each token works once. Without the keys there's no CAPTCHA, and the prod profile warns at startup. For tests, Cloudflare's [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) always pass.
 
 ### Rate limits
 
@@ -337,7 +363,7 @@ No access token needed.
 
 | Endpoint | Body | What it does |
 |---|---|---|
-| `POST /api/v1/auth/register` | `firstName`, `lastName` (optional), `email`, `password` | Creates the account and emails a verification link |
+| `POST /api/v1/auth/register` | `firstName`, `lastName` (optional), `email`, `password`, `captchaToken` (with the [CAPTCHA](#the-captcha-on-registration) on) | Creates the account and emails a verification link |
 | `POST /api/v1/auth/email-verification` | `email` | Emails a new verification link |
 | `POST /api/v1/auth/email-verification/confirm` | `token` | Verifies the email |
 | `POST /api/v1/auth/login` | `email`, `password` | Returns an `accessToken` and sets the refresh and device cookies, or returns a two-factor `challenge` |
@@ -349,7 +375,7 @@ No access token needed.
 | `POST /api/v1/auth/password-reset` | `email` | Emails a reset code |
 | `POST /api/v1/auth/password-reset/confirm` | `email`, `otp`, `password` | Sets the new password and ends every session |
 | `POST /api/v1/auth/email-change/undo` | `token`, `password` | Changes the email back, sets a new password, ends every session |
-| `GET /api/v1/auth/providers` | | Which ways to sign in besides a password are on: `{"google": true}` or `false` |
+| `GET /api/v1/auth/settings` | | What a web app needs before anyone logs in: `google` (whether Google sign-in is on), `captcha` (`{"provider": "turnstile", "siteKey": "..."}`, or `null`) and `lifetimes` (the times its pages mention, as ISO 8601 durations such as `PT15M` or `P7D`). Cached for 5 minutes. |
 
 ### The logged-in user
 
@@ -409,7 +435,7 @@ Every error is a `ProblemDetail` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9
 
 | Status | Codes |
 |---|---|
-| 400 | `INVALID_INPUT` (with `errors`), `MALFORMED_BODY`, `MISSING_PARAMETER`, `INVALID_PARAMETER`, `MISSING_COOKIE`, `INVALID_CODE` (a code or link that's wrong, expired or used), `BAD_REQUEST` |
+| 400 | `INVALID_INPUT` (with `errors`), `MALFORMED_BODY`, `MISSING_PARAMETER`, `INVALID_PARAMETER`, `MISSING_COOKIE`, `INVALID_CODE` (a code or link that's wrong, expired or used), `CAPTCHA_FAILED`, `BAD_REQUEST` |
 | 401 | `AUTHENTICATION_REQUIRED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `INVALID_CREDENTIALS` (also a wrong two-factor code), `TWO_FACTOR_LOGIN_EXPIRED` |
 | 403 | `ACCOUNT_DISABLED` (email not verified), `ACCOUNT_LOCKED`, `ACCESS_DENIED`, `WRONG_PASSWORD` |
 | 404 | `NOT_FOUND`, `USER_NOT_FOUND`, `SESSION_NOT_FOUND` |
@@ -417,6 +443,7 @@ Every error is a `ProblemDetail` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9
 | 409 | `USER_ALREADY_EXISTS`, `TOKEN_ALREADY_EXISTS` (a code was sent less than a minute ago), `ADMIN_ACTION_REFUSED`, `EMAIL_CHANGE_REFUSED`, `TWO_FACTOR_ALREADY_ENABLED`, `TWO_FACTOR_NOT_SET_UP`, `TWO_FACTOR_NOT_ENABLED` |
 | 429 | `TOO_MANY_REQUESTS` |
 | 500 | `INTERNAL_ERROR`, with the request's `traceId`. The details are only in the server log, under that trace id. |
+| 503 | `CAPTCHA_UNAVAILABLE`, with a `Retry-After` header |
 
 ## Running in production
 

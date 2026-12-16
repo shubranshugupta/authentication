@@ -90,6 +90,7 @@ The people in the screenshots are made up.
 
 - Passwords hashed with Argon2id, using OWASP's settings. Older bcrypt hashes still work and are upgraded at the next login.
 - Rate limits on wrong passwords, code guesses, registrations and emails.
+- Optional CAPTCHA on registration (Cloudflare Turnstile), so bots can't make accounts.
 - Security emails to the owner: a login from a new device, a password or email change, two-factor authentication turned on or off, a recovery code used.
 - Logins, password resets and verification emails answer the same way whether an email is registered or not, so they don't reveal who has an account.
 - An audit log of security events.
@@ -105,6 +106,12 @@ The people in the screenshots are made up.
 - A page for every feature, with clear messages for every error the API can return.
 - Light and dark mode, and layouts for phone, tablet and desktop.
 - Accessible: built to WCAG 2.1 AA, with a Lighthouse accessibility score of 100 on every public page in both themes, a "Skip to content" link, visible focus and full keyboard support.
+
+### Your brand
+
+- One setting, `APP_NAME`, names the app in the web app, the emails, their subjects and sender, authenticator apps and the API docs.
+- Your logo in the web app and the emails, and your own email templates if you want them: the built-in ones are used for any you don't replace ([TEMPLATES.md](notification-service/TEMPLATES.md)).
+- Every lifetime (tokens, sessions, codes and links) in one place in `application.yml`; the emails and pages say them as they're set.
 
 ### Operations
 
@@ -207,9 +214,9 @@ docker compose -f docker-compose.yml -f docker-compose.postgres.yml --env-file b
 
 | Image | Build | Serves | Main settings |
 |---|---|---|---|
-| API | `docker build -t authcore backend` | Port 8080, health and metrics on 8081 | Database, Redis, RabbitMQ, the two keys and `NOTIFICATION_PAYLOAD_KEY`: see the [backend README](backend/README.md#configuration) |
-| Notification service | `docker build -t authcore-notification notification-service` | No API: health and metrics on 8082 | RabbitMQ, Redis, the mail server and `NOTIFICATION_PAYLOAD_KEY`: see its [README](notification-service/README.md#settings) |
-| Web app | `docker build -t authcore-web frontend` | Port 8080, with nginx | `API_URL`, the API's public address: see the [frontend README](frontend/README.md#docker-image) |
+| API | `docker build -t authcore backend` | Port 8080, health and metrics on 8081 | Database, Redis, RabbitMQ, the two keys and `NOTIFICATION_PAYLOAD_KEY`; `APP_NAME` and the CAPTCHA keys: see the [backend README](backend/README.md#configuration) |
+| Notification service | `docker build -t authcore-notification notification-service` | No API: health and metrics on 8082 | RabbitMQ, Redis, the mail server and `NOTIFICATION_PAYLOAD_KEY`; `APP_NAME`, the logo and templates: see its [README](notification-service/README.md#settings) |
+| Web app | `docker build -t authcore-web frontend` | Port 8080, with nginx | `API_URL`, the API's public address; `APP_NAME`, `LOGO_URL` and `CAPTCHA_ENABLED`: see the [frontend README](frontend/README.md#docker-image) |
 
 ### Published images
 
@@ -255,7 +262,7 @@ The first release creates the `authcore` repository on Docker Hub if it doesn't 
 | End-to-end tests: the web app in Chromium against the real backend, with emails sent through the notification service | `frontend/` | `npm run e2e` |
 | The alert rules, with `promtool` | `deploy/prometheus/` | `promtool test rules alerts_test.yml` |
 
-Both Java services test against the sample messages in `contracts/email/`, so a change to the message on one side fails the other's tests too. CI runs all of the above on every pull request and every push to `main` (the backend and end-to-end tests once on each database), and builds the three Docker images. The end-to-end tests need the backend and its Docker services running: see the [frontend README](frontend/README.md#end-to-end-tests).
+Both Java services test against the sample messages in `contracts/email/`, so a change to the message on one side fails the other's tests too. CI runs all of the above on every pull request and every push to `main` (the backend and end-to-end tests once on each database, and the end-to-end tests a third time branded, with a logo, a replaced email template and the CAPTCHA on, against the web app's Docker image), and builds the three Docker images. The end-to-end tests need the backend and its Docker services running: see the [frontend README](frontend/README.md#end-to-end-tests).
 
 ## Project structure
 
