@@ -7,7 +7,7 @@
     "lastName": "Doe",
     "frontendUrl": "https://app.example.com/",
     "heading": "Your password was changed",
-    "message": "The password of your AuthCore account was just changed.",
+    "message": "The password of your account was just changed.",
     "advice": "If this wasn't you, reset your password now.",
     "when": "13 December 2026, 10:15 UTC",
     "ip": "203.0.113.7",

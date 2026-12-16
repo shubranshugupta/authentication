@@ -32,7 +32,7 @@ class TemplateContractTests {
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final PathMatchingResourcePatternResolver resources = new PathMatchingResourcePatternResolver();
-    private final EmailRenderer renderer = new EmailRenderer(engine());
+    private final EmailRenderer renderer = new EmailRenderer(engine(), BrandingTests.properties("Acme", null, null));
 
     private static SpringTemplateEngine engine() {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
@@ -69,17 +69,36 @@ class TemplateContractTests {
             for (Map.Entry<String, JsonNode> value : root.get("values").properties())
                 values.put(value.getKey(), value.getValue().asString());
 
-            // The sample has a value for every variable the template prints.
+            // The sample has a value for every variable the template prints, but appName:
+            // this service adds it.
             String source = resources.getResource("classpath:templates/" + template + ".html")
                     .getContentAsString(StandardCharsets.UTF_8);
             Matcher used = VARIABLE.matcher(source);
             while (used.find())
-                assertThat(values).as(template + " uses ${" + used.group(1) + "}").containsKey(used.group(1));
+                if (!used.group(1).equals(EmailRenderer.APP_NAME))
+                    assertThat(values).as(template + " uses ${" + used.group(1) + "}").containsKey(used.group(1));
 
             String html = renderer.render(template, values);
             assertThat(html).as(template).contains(HtmlUtils.htmlEscape((String) values.get("firstName")));
             if (values.containsKey("token"))
                 assertThat(html).as(template).contains(HtmlUtils.htmlEscape((String) values.get("token")));
+        }
+    }
+
+    /** APP_NAME, never a name written into a template; and the logo by the name EmailSender gives it. */
+    @Test
+    void everyTemplateSaysTheAppsNameAndShowsTheLogo() throws IOException {
+        for (Resource sample : resources.getResources("classpath:contracts/email/*.json")) {
+            JsonNode root = json.readTree(sample.getContentAsString(StandardCharsets.UTF_8));
+            String template = root.get("template").asString();
+            Map<String, Object> values = new HashMap<>();
+            for (Map.Entry<String, JsonNode> value : root.get("values").properties())
+                values.put(value.getKey(), value.getValue().asString());
+
+            String html = renderer.render(template, values);
+
+            assertThat(html).as(template).contains("Acme", "cid:" + EmailLogo.CONTENT_ID, "alt=\"Acme\"")
+                    .doesNotContain("AuthCore");
         }
     }
 

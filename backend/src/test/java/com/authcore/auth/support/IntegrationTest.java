@@ -86,6 +86,9 @@ public abstract class IntegrationTest {
 
     @Value("${auth.token.secret-key}")
     private String jwtSecret;
+    /** The notification service adds it to every email (APP_NAME); so do the emails here. */
+    @Value("${auth.app-name}")
+    private String appName;
 
     // ---- users ---------------------------------------------------------------------
 
@@ -339,6 +342,7 @@ public abstract class IntegrationTest {
             Map<String, Object> values = new HashMap<>();
             for (Map.Entry<String, JsonNode> value : json.readTree(payloadCipher.decrypt(id, message.get("data").asString())).properties())
                 values.put(value.getKey(), value.getValue().isNull() ? null : value.getValue().asString());
+            values.put("appName", appName);
             emails.add(new SentEmail(to, subject,
                     templateEngine.process(message.get("template").asString(), new Context(null, values))));
         }
