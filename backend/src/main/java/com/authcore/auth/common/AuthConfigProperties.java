@@ -18,7 +18,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
@@ -28,6 +30,15 @@ import lombok.ToString;
 @Configuration
 @ConfigurationProperties("auth")
 public class AuthConfigProperties {
+    /**
+     * The name users see (APP_NAME): in the email subjects, in authenticator apps
+     * (TOTP_ISSUER's default) and in the API docs. One line: it goes into email headers.
+     */
+    @NotBlank
+    @Size(max = 64)
+    @Pattern(regexp = "[^\\p{Cntrl}]*", message = "must not contain line breaks or other control characters")
+    private String appName = "AuthCore";
+
     /**
      * Where the web app runs. Emails link to its pages, so it's validated at startup: an
      * unset FRONTEND_URL would otherwise only show up as broken links.

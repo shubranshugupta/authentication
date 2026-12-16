@@ -217,8 +217,8 @@ public class OneTimeTokenService {
         vars.put("token", purpose.isLink() ? link(purpose, plain) : plain);
         vars.put("validFor", purpose.validForText());
         vars.put("frontendUrl", properties.getFrontendUrl());
-        return new EmailRequested(email != null ? email : user.getEmail(), purpose.emailSubject,
-                purpose.emailTemplate, vars);
+        return new EmailRequested(email != null ? email : user.getEmail(),
+                purpose.emailSubject(properties.getAppName()), purpose.emailTemplate, vars);
     }
 
     /**

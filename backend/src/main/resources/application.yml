@@ -123,6 +123,11 @@ auth:
         ssl-mode: ${DB_SSL_MODE:}
         url: ${DB_URL:}
 
+    # The name your users see: in the email subjects, in authenticator apps next to the
+    # codes, and in the API docs. The notification service and the web app have an APP_NAME
+    # of their own: give all three the same.
+    app-name: ${APP_NAME:AuthCore}
+
     # Where the web app runs. Verification emails link to its /verify-email?token=... page,
     # which must POST the token to /api/v1/auth/email-verification/confirm.
     frontend-url: ${FRONTEND_URL}
@@ -133,8 +138,9 @@ auth:
     token:
         secret-key: ${JWT_SECRET_KEY}
         # Every access token names its issuer and audience, and is refused if they differ.
-        # Give each environment its own, so that their tokens can't be mixed up.
-        issuer: ${JWT_ISSUER:authcore}
+        # Give each environment its own, so that their tokens can't be mixed up. The issuer
+        # is APP_NAME unless JWT_ISSUER is set, and "authcore" if neither is.
+        issuer: ${JWT_ISSUER:${APP_NAME:authcore}}
         audience: ${JWT_AUDIENCE:authcore}
         # 15 minutes. Short, because a stolen access token works until it expires.
         jwt-expiration: 900000
@@ -161,7 +167,8 @@ auth:
     # changes, nobody's app codes work any more (recovery codes neither).
     totp:
         encryption-key: ${TOTP_ENCRYPTION_KEY}
-        issuer: ${TOTP_ISSUER:AuthCore}
+        # The name authenticator apps show next to the codes: APP_NAME unless TOTP_ISSUER is set.
+        issuer: ${TOTP_ISSUER:${auth.app-name}}
 
     # Signing in with Google. Off while GOOGLE_CLIENT_ID is empty. At Google, register the
     # redirect URI https://<api host>/api/v1/auth/oauth2/callback/google.

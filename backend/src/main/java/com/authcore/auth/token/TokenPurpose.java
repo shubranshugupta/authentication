@@ -13,9 +13,9 @@ public enum TokenPurpose {
     PASSWORD_RESET(Duration.ofMinutes(15), null, "Password Reset", "password_reset_email"),
     ACCOUNT_DELETION(Duration.ofMinutes(10), null, "Delete Account", "delete_account_email"),
     /** Sent to the new address, which it confirms. */
-    EMAIL_CHANGE(Duration.ofMinutes(15), null, "Confirm your new AuthCore email", "change_email_email"),
+    EMAIL_CHANGE(Duration.ofMinutes(15), null, "Confirm your new %s email", "change_email_email"),
     /** Sent to the old address, which it changes the account back to. */
-    EMAIL_CHANGE_UNDO(Duration.ofDays(7), "/undo-email-change", "Your AuthCore email was changed",
+    EMAIL_CHANGE_UNDO(Duration.ofDays(7), "/undo-email-change", "Your %s email was changed",
             "email_changed_email"),
     /**
      * Not emailed: after signing in with Google, the browser is sent to this page of the web
@@ -26,8 +26,8 @@ public enum TokenPurpose {
     final Duration validFor;
     /** The page of the web app the link opens. Without one, the email shows a code to type in. */
     final @Nullable String page;
-    /** Null for one that isn't emailed. */
-    final @Nullable String emailSubject;
+    /** Null for one that isn't emailed. "%s" is APP_NAME. */
+    private final @Nullable String emailSubject;
     final @Nullable String emailTemplate;
 
     TokenPurpose(Duration validFor, @Nullable String page, @Nullable String emailSubject,
@@ -36,6 +36,11 @@ public enum TokenPurpose {
         this.page = page;
         this.emailSubject = emailSubject;
         this.emailTemplate = emailTemplate;
+    }
+
+    /** The email's subject, e.g. "Confirm your new Acme email". */
+    String emailSubject(String appName) {
+        return String.valueOf(emailSubject).formatted(appName);
     }
 
     boolean isLink() {
