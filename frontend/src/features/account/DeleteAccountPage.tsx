@@ -20,12 +20,14 @@ import { describeError, ErrorCode, isApiError, type ApiError } from '@/lib/api/e
 import { confirmDeletion, requestDeletion } from '@/lib/api/users'
 import { useAuth } from '@/lib/auth/context'
 import { currentPassword, emailedCode } from '@/lib/forms/schemas'
+import { useLifetime } from '@/lib/settings'
 
 const schema = z.object({ otp: emailedCode, password: currentPassword })
 type Values = z.infer<typeof schema>
 
 export function DeleteAccountPage() {
   const { user, signOut } = useAuth()
+  const codeLifetime = useLifetime('accountDeletionCode')
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { otp: '', password: '' } })
@@ -105,7 +107,7 @@ export function DeleteAccountPage() {
             <Alert>
               <MailIcon aria-hidden />
               <AlertDescription>
-                {notice ?? `We sent the code to ${user.email}. It works for 10 minutes.`}
+                {notice ?? `We sent the code to ${user.email}. It works for ${codeLifetime}.`}
               </AlertDescription>
             </Alert>
             <FormAlert

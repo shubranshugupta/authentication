@@ -1,11 +1,14 @@
 import { HttpResponse, http, type JsonBodyType } from 'msw'
 import { setupServer } from 'msw/node'
-import type { AdminUser, Me, Session } from '@/lib/api/types'
+import type { AdminUser, Lifetimes, Me, Session } from '@/lib/api/types'
+import { DEFAULT_LIFETIMES } from '@/lib/settings'
 
 // A small fake of the backend, enough for the frontend's flows. It keeps one browser's
 // refresh cookie as `db.cookieSession`: the email of the user it belongs to, or null.
 
 export const API = 'http://api.test'
+/** The one token the fake CAPTCHA check accepts. */
+export const CAPTCHA_TOKEN = 'captcha-passed'
 
 type FakeUser = Me & { id: number; password: string; verified: boolean; locked: boolean; twoFactor: boolean }
 
@@ -23,8 +26,12 @@ export const db = {
   deletionCode: null as string | null,
   /** Two-factor authentication of the user with `twoFactor` on, or being set up. */
   totp: { pending: false, recoveryCodes: [] as string[] },
-  /** Whether GET /providers says Google sign-in is on. */
+  /** Whether GET /settings says Google sign-in is on. */
   google: false,
+  /** The CAPTCHA's site key, or null while it's off. Registering then needs CAPTCHA_TOKEN. */
+  captchaSiteKey: null as string | null,
+  /** The lifetimes GET /settings gives. */
+  lifetimes: { ...DEFAULT_LIFETIMES } as Lifetimes,
   /** Google codes from /login/google#code=..., each for one user; each works once. */
   googleCodes: new Map<string, string>(),
   /** Set to make the 2FA login step answer TWO_FACTOR_LOGIN_EXPIRED. */
@@ -51,6 +58,8 @@ export function resetDb() {
   db.totp = { pending: false, recoveryCodes: [] }
   db.challengeExpired = false
   db.google = false
+  db.captchaSiteKey = null
+  db.lifetimes = { ...DEFAULT_LIFETIMES }
   db.googleCodes.clear()
   db.calls = { refresh: 0, confirm: 0, resend: 0, logout: 0, resetRequest: 0, resetConfirm: 0, exchange: 0 }
 }
@@ -190,7 +199,13 @@ export const handlers = [
     return HttpResponse.json({ accessToken: issueToken(user.email) })
   }),
 
-  http.get(`${API}/api/v1/auth/providers`, () => HttpResponse.json({ google: db.google })),
+  http.get(`${API}/api/v1/auth/settings`, () =>
+    HttpResponse.json({
+      google: db.google,
+      captcha: db.captchaSiteKey ? { provider: 'turnstile', siteKey: db.captchaSiteKey } : null,
+      lifetimes: db.lifetimes,
+    }),
+  ),
 
   http.post(`${API}/api/v1/auth/oauth2/exchange`, async ({ request }) => {
     db.calls.exchange++
@@ -211,7 +226,8 @@ export const handlers = [
   }),
 
   http.post(`${API}/api/v1/auth/register`, async ({ request }) => {
-    const { email = '', password = '', firstName = '', lastName } = (await request.json()) as Body
+    const { email = '', password = '', firstName = '', lastName, captchaToken } = (await request.json()) as Body
+    if (db.captchaSiteKey && captchaToken !== CAPTCHA_TOKEN) return problem(400, 'CAPTCHA_FAILED')
     if (db.users.has(email)) return problem(409, 'USER_ALREADY_EXISTS')
     if ([...password].length < 12)
       return problem(400, 'INVALID_INPUT', { errors: { password: 'must be at least 12 characters' } })

@@ -23,6 +23,7 @@ import { ErrorCode, describeError, isApiError } from '@/lib/api/errors'
 import { useAuth } from '@/lib/auth/context'
 import { applyFieldErrors } from '@/lib/forms/apply-errors'
 import { email, emailedCode, newPassword } from '@/lib/forms/schemas'
+import { useLifetime } from '@/lib/settings'
 import { useCooldown } from '@/lib/use-cooldown'
 import type { LoginLocationState } from './LoginPage'
 
@@ -37,6 +38,7 @@ const RESEND_AFTER_SECONDS = 60
 
 export function ResetPasswordPage() {
   const navigate = useNavigate()
+  const codeLifetime = useLifetime('passwordResetCode')
   const { status, signOut } = useAuth()
   const state = useLocation().state as ResetPasswordLocationState
   const form = useForm<Values>({
@@ -87,7 +89,7 @@ export function ResetPasswordPage() {
   return (
     <AuthCard
       title="Choose a new password"
-      description="Enter the 8-digit code from the email and your new password. It works for 15 minutes."
+      description={`Enter the 8-digit code from the email and your new password. It works for ${codeLifetime}.`}
       footer={<TextLink to="/login">Back to log in</TextLink>}
     >
       <form

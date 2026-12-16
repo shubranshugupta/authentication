@@ -6,6 +6,7 @@
 #
 # nginx serves the built files on port 8080, as a user without root. API_URL, the API's
 # public address, is read when the container starts, so one image works with any API.
+# So are APP_NAME, LOGO_URL and CAPTCHA_ENABLED (see README.md).
 # The backend's FRONTEND_URL and CORS_ALLOWED_ORIGINS must name the address this app is
 # served at (see README.md).
 #
@@ -41,12 +42,18 @@ RUN HASH="$(node -e " \
 # ---- run ----
 FROM nginxinc/nginx-unprivileged:stable-alpine
 
-# nginx fills in ${API_URL} in these templates when the container starts.
+# When the container starts, the script writes /config.js and works out the values nginx
+# then fills in these templates (see the script).
+COPY --chmod=755 docker/18-authcore-config.envsh /docker-entrypoint.d/
 COPY --from=build /build/docker/default.conf.template /build/docker/security-headers.inc.template /etc/nginx/templates/
 COPY --from=build /build/dist/ /usr/share/nginx/html/
 
 # Empty means the app stops with a message saying the API address is missing.
 ENV API_URL=""
+# The company's name and logo (an https:// address, or a path to a file mounted under
+# /usr/share/nginx/html). CAPTCHA_ENABLED=true when the backend has CAPTCHA_SECRET_KEY set,
+# so the Content Security Policy lets Cloudflare Turnstile load.
+ENV APP_NAME="" LOGO_URL="" CAPTCHA_ENABLED="false"
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

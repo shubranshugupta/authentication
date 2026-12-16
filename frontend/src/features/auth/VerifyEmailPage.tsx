@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { confirmEmail } from '@/lib/api/auth'
 import { ErrorCode, describeError, isApiError } from '@/lib/api/errors'
 import { useAuth } from '@/lib/auth/context'
+import { useLifetime } from '@/lib/settings'
 
 /** Opened from the verification email: /verify-email?token=... */
 export function VerifyEmailPage() {
@@ -15,6 +16,7 @@ export function VerifyEmailPage() {
   const [token] = useState(() => params.get('token'))
   const navigate = useNavigate()
   const { status } = useAuth()
+  const linkLifetime = useLifetime('verificationLink')
   const { mutate, isSuccess, error } = useMutation({ mutationFn: confirmEmail })
 
   // The token works once, and StrictMode runs effects twice in development: the ref keeps
@@ -61,7 +63,7 @@ export function VerifyEmailPage() {
       <ResultCard
         icon="error"
         title="This link has expired or was already used"
-        text="Links work once, for 24 hours. If you verified already, you can log in; otherwise, ask for a new link."
+        text={`Links work once, for ${linkLifetime}. If you verified already, you can log in; otherwise, ask for a new link.`}
       >
         {next}
         <NewLinkButton variant="outline" />

@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { completeLogin } from '@/lib/api/auth'
 import { ErrorCode, isApiError } from '@/lib/api/errors'
 import { useAuth } from '@/lib/auth/context'
+import { appName } from '@/lib/config'
 import { appCode, recoveryCode } from '@/lib/forms/schemas'
 import type { LoginLocationState } from './LoginPage'
 
@@ -70,7 +71,7 @@ function SecondFactor({ challenge, email }: { challenge: string; email?: string 
       description={
         useRecovery
           ? 'Type one of the recovery codes you saved when you turned on two-factor authentication. Each works once.'
-          : 'Open your authenticator app and type the 6-digit code it shows for AuthCore.'
+          : `Open your authenticator app and type the 6-digit code it shows for ${appName()}.`
       }
       footer={<TextLink to={{ pathname: '/login', search: location.search }}>Back to log in</TextLink>}
     >

@@ -15,6 +15,7 @@ import { SESSIONS_QUERY_KEY, endAllSessions, endSession, listSessions } from '@/
 import type { Session } from '@/lib/api/types'
 import { useAuth } from '@/lib/auth/context'
 import { formatDateTime, formatRelative } from '@/lib/format'
+import { useLifetime } from '@/lib/settings'
 import { describeDevice } from '@/lib/user-agent'
 
 const ICONS = { desktop: MonitorIcon, mobile: SmartphoneIcon, unknown: CircleHelpIcon }
@@ -28,6 +29,8 @@ function byRelevance(a: Session, b: Session) {
 export function SessionsPage() {
   const { signOut } = useAuth()
   const queryClient = useQueryClient()
+  const idle = useLifetime('sessionIdle')
+  const max = useLifetime('sessionMax')
   const sessions = useQuery({ queryKey: SESSIONS_QUERY_KEY, queryFn: listSessions })
   const [ending, setEnding] = useState<Session | null>(null)
   const [endingAll, setEndingAll] = useState(false)
@@ -62,7 +65,7 @@ export function SessionsPage() {
       />
       <SettingsCard
         title="Where you’re logged in"
-        description="A session ends after 7 days without use, or 30 days after logging in."
+        description={`A session ends after ${idle} without use, or ${max} after logging in.`}
         footer={
           <Button variant="outline" onClick={() => setEndingAll(true)} disabled={!sessions.data}>
             <LogOutIcon aria-hidden /> Log out everywhere

@@ -1,5 +1,6 @@
 # The web app's server. nginx's image turns this template into /etc/nginx/conf.d/default.conf
-# when the container starts, filling in ${API_URL} from the environment.
+# when the container starts, filling in ${...} from the environment: API_URL, and what
+# 18-authcore-config.envsh works out from APP_NAME, LOGO_URL and CAPTCHA_ENABLED.
 # __THEME_SCRIPT_HASH__ is filled in when the image is built (see the Dockerfile).
 
 server {
@@ -11,12 +12,12 @@ server {
     gzip on;
     gzip_types text/css application/javascript image/svg+xml application/json;
 
-    # The settings the app reads before it starts: the API's address, from API_URL.
+    # The settings the app reads before it starts: the API's address, the company's name
+    # and logo. Written by 18-authcore-config.envsh when the container starts.
     location = /config.js {
         include /etc/nginx/conf.d/security-headers.inc;
         add_header Cache-Control "no-store" always;
-        default_type application/javascript;
-        return 200 'window.AUTHCORE_CONFIG = { apiUrl: "${API_URL}" }\n';
+        alias /tmp/authcore/config.js;
     }
 
     # Built files have a hash in their names, so they can be kept for good.
@@ -38,6 +39,8 @@ server {
     location / {
         include /etc/nginx/conf.d/security-headers.inc;
         add_header Cache-Control "no-cache" always;
+        # The company's name in the tab before the app starts, and in link previews.
+        sub_filter '<title>AuthCore</title>' '<title>${APP_NAME_HTML}</title>';
         try_files $uri /index.html;
     }
 }

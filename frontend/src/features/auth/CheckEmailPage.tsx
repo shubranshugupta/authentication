@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { resendVerification } from '@/lib/api/auth'
 import { ErrorCode, isApiError } from '@/lib/api/errors'
 import { email as emailRule } from '@/lib/forms/schemas'
+import { useLifetime } from '@/lib/settings'
 import { useCooldown } from '@/lib/use-cooldown'
 
 export type CheckEmailLocationState = { email?: string; justSent?: boolean } | null
@@ -27,6 +28,7 @@ const RESEND_AFTER_SECONDS = 60
 export function CheckEmailPage() {
   const state = useLocation().state as CheckEmailLocationState
   const [email, setEmail] = useState(state?.email ?? '')
+  const linkLifetime = useLifetime('verificationLink')
   const [cooldown, startCooldown] = useCooldown(state?.justSent ? RESEND_AFTER_SECONDS : 0)
 
   const resend = useMutation({
@@ -66,7 +68,7 @@ export function CheckEmailPage() {
           <p className="text-sm text-muted-foreground">
             {state?.justSent ? 'We sent a link to ' : 'Send a new verification link to '}
             <span className="font-medium break-all text-foreground">{email}</span>.
-            {state?.justSent && ' Open it to verify your account. It works for 24 hours.'}
+            {state?.justSent && ` Open it to verify your account. It works for ${linkLifetime}.`}
           </p>
         )}
         <div className="w-full">

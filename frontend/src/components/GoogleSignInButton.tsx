@@ -1,21 +1,16 @@
-import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { GOOGLE_SIGN_IN_URL, PROVIDERS_QUERY_KEY, getProviders } from '@/lib/api/auth'
+import { GOOGLE_SIGN_IN_URL } from '@/lib/api/auth'
 import { rememberGoogleNext } from '@/lib/auth/google-next'
+import { useSettings } from '@/lib/settings'
 
 /**
  * "Continue with Google", then an "or" before the form. Shown only when the backend has
  * Google sign-in set up; if it can't say, the password form is still there.
  */
 export function GoogleSignInButton({ next }: { next?: string | null }) {
-  const providers = useQuery({
-    queryKey: PROVIDERS_QUERY_KEY,
-    queryFn: getProviders,
-    staleTime: Infinity, // a backend setting: it doesn't change while the page is open
-    retry: false,
-  })
-  if (!providers.data?.google) return null
+  const settings = useSettings()
+  if (!settings.data?.google) return null
 
   return (
     <div className="mb-6 space-y-6">
