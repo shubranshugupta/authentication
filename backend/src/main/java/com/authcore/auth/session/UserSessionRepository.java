@@ -12,7 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 
 import com.authcore.auth.user.User;
 
-// Refresh tokens are deleted with their session by the database (V6).
+// Refresh tokens are deleted with their session by the database (on delete cascade).
 public interface UserSessionRepository extends JpaRepository<UserSession, Long> {
     /** The user of a session that hasn't ended. */
     @Query("""

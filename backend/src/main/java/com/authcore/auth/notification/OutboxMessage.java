@@ -12,8 +12,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * An email waiting in the outbox (V17) to be published to RabbitMQ, for the notification
- * service. Written in the same transaction as the change that caused it (OutboxWriter);
+ * An email waiting in the outbox (the table outbox_messages) to be published to RabbitMQ,
+ * for the notification service. Written in the same transaction as the change that caused it (OutboxWriter);
  * published by the OutboxRelay. Its payload's values are encrypted.
  */
 @Getter

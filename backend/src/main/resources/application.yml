@@ -29,9 +29,14 @@ spring:
             # here and the database doesn't drop them unnoticed.
             keepalive-time: 300000
 
+    # The database's own migrations: db/migration/mysql or db/migration/postgresql, picked
+    # from the connection (DB_TYPE).
+    flyway:
+        locations: classpath:db/migration/{vendor}
+
     jpa:
         hibernate:
-            # Flyway owns the schema (src/main/resources/db/migration).
+            # Flyway owns the schema (src/main/resources/db/migration/<database>).
             # Hibernate only checks that the entities match it.
             ddl-auto: validate
         show-sql: false
