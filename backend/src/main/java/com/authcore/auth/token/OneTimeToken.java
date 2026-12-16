@@ -41,7 +41,7 @@ public class OneTimeToken {
     @Column(name = "user_id", nullable = false, updatable = false)
     private Integer userId;
 
-    // varchar, not the MySQL enum Hibernate would expect: a new purpose needs no migration.
+    // varchar, not the enum type Hibernate would expect on MySQL: a new purpose needs no migration.
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "purpose", nullable = false, updatable = false, length = 32)

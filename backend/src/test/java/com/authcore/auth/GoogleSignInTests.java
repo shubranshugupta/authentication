@@ -202,7 +202,7 @@ class GoogleSignInTests extends IntegrationTest {
     void aLockedAccountIsRefused() throws Exception {
         String email = uniqueEmail();
         registerVerifiedUserAndLogin(email);
-        jdbc.update("update users set locked_at = now() where email = ?", email);
+        jdbc.update("update users set locked_at = " + now() + " where email = ?", email);
 
         assertThat(signIn(person(email))).containsEntry("error", "ACCOUNT_LOCKED");
     }
@@ -255,7 +255,7 @@ class GoogleSignInTests extends IntegrationTest {
         exchange(code).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_CODE"));
 
         String late = signIn(person(email)).get("code");
-        jdbc.update("update one_time_tokens set expires_at = now(6) - interval 1 second where purpose = 'SOCIAL_LOGIN'"
+        jdbc.update("update one_time_tokens set expires_at = " + now() + " - " + interval(1, "second") + " where purpose = 'SOCIAL_LOGIN'"
                 + " and user_id = ?", user(email).getId());
         exchange(late).andExpect(status().isBadRequest());
         exchange("made-up").andExpect(status().isBadRequest());

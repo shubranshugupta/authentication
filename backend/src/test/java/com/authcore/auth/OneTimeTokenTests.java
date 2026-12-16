@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -279,7 +280,9 @@ class OneTimeTokenTests extends IntegrationTest {
     }
 
     private int lifetimeMinutes(String email, TokenPurpose purpose) {
-        return jdbc.queryForObject("select timestampdiff(minute, issued_at, expires_at) from one_time_tokens"
-                + " where user_id = ? and purpose = ?", Integer.class, user(email).getId(), purpose.name());
+        return jdbc.queryForObject("select issued_at, expires_at from one_time_tokens where user_id = ? and purpose = ?",
+                (rs, n) -> (int) Duration.between(rs.getTimestamp("issued_at").toInstant(),
+                        rs.getTimestamp("expires_at").toInstant()).toMinutes(),
+                user(email).getId(), purpose.name());
     }
 }

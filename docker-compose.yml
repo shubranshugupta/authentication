@@ -11,7 +11,8 @@ name: authentication
 # --env-file env.properties (from backend/) works the same.
 #
 # MySQL is published on 3307 by default, so it doesn't clash with a MySQL server
-# already installed on 3306. Ports are bound to 127.0.0.1 only.
+# already installed on 3306. Ports are bound to 127.0.0.1 only. For PostgreSQL instead of
+# MySQL, add docker-compose.postgres.yml (see the top of that file).
 #
 # The API and the web app can run here too, each built from its Dockerfile (stop the ones
 # you run by hand first, they use the same ports):

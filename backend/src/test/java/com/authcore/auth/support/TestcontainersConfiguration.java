@@ -9,20 +9,26 @@ import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.MockMvcBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mysql.MySQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.utility.DockerImageName;
 
 import com.authcore.auth.notification.QueueConfig;
 
 /**
- * Real MySQL and Redis for the integration tests, started once and shared by every
- * test class that uses the same Spring context. The images match docker-compose.yml.
+ * A real database, Redis and RabbitMQ for the integration tests, started once and shared by
+ * every test class that uses the same Spring context. The images match docker-compose.yml
+ * (and docker-compose.postgres.yml).
+ *
+ * <p>The database is MySQL, or PostgreSQL when DB_TYPE is postgresql, as for the app:
+ * {@code ./mvnw verify -DDB_TYPE=postgresql}. CI runs the tests on both.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
@@ -42,8 +48,16 @@ public class TestcontainersConfiguration {
 
     @Bean
     @ServiceConnection
+    @ConditionalOnProperty(name = "auth.database.type", havingValue = "mysql")
     MySQLContainer mysqlContainer() {
         return new MySQLContainer(DockerImageName.parse("mysql:8.4"));
+    }
+
+    @Bean
+    @ServiceConnection
+    @ConditionalOnProperty(name = "auth.database.type", havingValue = "postgresql")
+    PostgreSQLContainer postgresContainer() {
+        return new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"));
     }
 
     @Bean

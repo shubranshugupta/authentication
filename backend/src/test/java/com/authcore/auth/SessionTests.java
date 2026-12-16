@@ -165,7 +165,7 @@ class SessionTests extends IntegrationTest {
         assertThat(cookie.getMaxAge()).isBetween(24 * 60 * 60 - 60, 24 * 60 * 60);
 
         loggedInDaysAgo(email, 30);
-        jdbc.update("update user_sessions set expires_at = created_at + interval 30 day where user_id = ?", user(email).getId());
+        jdbc.update("update user_sessions set expires_at = created_at + " + interval(30, "day") + " where user_id = ?", user(email).getId());
         refresh(cookie).andExpect(status().isUnauthorized());
     }
 
@@ -326,12 +326,12 @@ class SessionTests extends IntegrationTest {
 
     /** As if the last refresh had been longer ago than the grace period. */
     private void usedAWhileAgo(String email) {
-        jdbc.update("update refresh_tokens t join user_sessions s on s.id = t.session_id"
-                + " set t.used_at = t.used_at - interval 11 second where s.user_id = ?", user(email).getId());
+        jdbc.update("update refresh_tokens set used_at = used_at - " + interval(11, "second")
+                + " where session_id in (select id from user_sessions where user_id = ?)", user(email).getId());
     }
 
     private void loggedInDaysAgo(String email, int days) {
-        jdbc.update("update user_sessions set created_at = utc_timestamp(6) - interval ? day where user_id = ?",
-                days, user(email).getId());
+        jdbc.update("update user_sessions set created_at = " + now() + " - " + interval(days, "day") + " where user_id = ?",
+                user(email).getId());
     }
 }

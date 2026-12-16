@@ -15,12 +15,13 @@ spring:
 
     datasource:
         hikari:
-            # Each query sees what is committed now. With MySQL's default (REPEATABLE READ), a
-            # transaction keeps seeing what was there at its first read, even after waiting
-            # for a lock: one verification link could then be used twice at the same moment.
+            # Each query sees what is committed now (PostgreSQL's default anyway). With MySQL's
+            # default (REPEATABLE READ), a transaction keeps seeing what was there at its first
+            # read, even after waiting for a lock: one verification link could then be used
+            # twice at the same moment.
             transaction-isolation: TRANSACTION_READ_COMMITTED
-            # Connections per server. All servers together must stay below MySQL's
-            # max_connections (151 by default).
+            # Connections per server. All servers together must stay below the database's
+            # max_connections (151 by default in MySQL, 100 in PostgreSQL).
             maximum-pool-size: ${DB_POOL_SIZE:10}
             # A request waits at most 5 seconds for a free connection, then fails, instead of
             # hanging for the default 30 seconds.
@@ -29,9 +30,14 @@ spring:
             # here and the database doesn't drop them unnoticed.
             keepalive-time: 300000
 
+    # The database's own migrations: db/migration/mysql or db/migration/postgresql, picked
+    # from the connection (DB_TYPE).
+    flyway:
+        locations: classpath:db/migration/{vendor}
+
     jpa:
         hibernate:
-            # Flyway owns the schema (src/main/resources/db/migration).
+            # Flyway owns the schema (src/main/resources/db/migration/<database>).
             # Hibernate only checks that the entities match it.
             ddl-auto: validate
         show-sql: false
@@ -109,6 +115,14 @@ management:
             probability: 1.0
 
 auth:
+    # The database: DB_TYPE, DB_PORT, DB_SSL_MODE and DB_URL are read the same in every
+    # profile; DB_HOST and DB_DATABASE in the profile files (DatabaseSettings explains each).
+    database:
+        type: ${DB_TYPE:mysql}
+        port: ${DB_PORT:}
+        ssl-mode: ${DB_SSL_MODE:}
+        url: ${DB_URL:}
+
     # Where the web app runs. Verification emails link to its /verify-email?token=... page,
     # which must POST the token to /api/v1/auth/email-verification/confirm.
     frontend-url: ${FRONTEND_URL}

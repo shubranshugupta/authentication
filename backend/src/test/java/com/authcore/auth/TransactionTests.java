@@ -40,11 +40,11 @@ class TransactionTests extends IntegrationTest {
 
     /** Makes every statement on this table fail in the meantime. */
     private void withoutTable(String table, Action action) throws Exception {
-        jdbc.execute("rename table " + table + " to " + table + "_hidden");
+        jdbc.execute("alter table " + table + " rename to " + table + "_hidden");
         try {
             action.run();
         } finally {
-            jdbc.execute("rename table " + table + "_hidden to " + table);
+            jdbc.execute("alter table " + table + "_hidden rename to " + table);
         }
     }
 

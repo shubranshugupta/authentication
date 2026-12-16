@@ -1,0 +1,49 @@
+# PostgreSQL instead of MySQL, on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml --env-file backend/env.properties up -d
+#
+# MySQL then doesn't start, PostgreSQL does, and the API (with --profile app) uses it. To run
+# the backend by hand against it instead, set DB_TYPE=postgresql (in backend/env.properties
+# or the environment): its dev profile then connects to localhost:5433.
+#
+# PostgreSQL is published on 5433 by default, so it doesn't clash with a PostgreSQL server
+# already installed on 5432; DB_PORT changes it, as for MySQL. Its data lives in its own
+# volume, postgres-data.
+services:
+  # Only with --profile mysql, which nothing here needs.
+  mysql:
+    profiles: ["mysql"]
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-auth}
+      POSTGRES_USER: ${DB_USER:-auth}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-auth}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    environment:
+      DB_TYPE: postgresql
+      DB_HOST: postgres
+      DB_PORT: 5432
+    # Replaces docker-compose.yml's list: the same services, with PostgreSQL for MySQL.
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      notification:
+        condition: service_started
+
+volumes:
+  postgres-data:

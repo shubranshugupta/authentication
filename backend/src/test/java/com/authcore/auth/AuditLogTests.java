@@ -88,7 +88,7 @@ class AuditLogTests extends IntegrationTest {
         for (int i = 0; i < 5; i++)
             mvc.perform(loginRequest(email, WRONG).with(from(ip))).andExpect(status().isUnauthorized());
         mvc.perform(loginRequest(email, PASSWORD).with(from(ip))).andExpect(status().isTooManyRequests());
-        jdbc.update("update users set locked_at = utc_timestamp(6) where id = ?", userId);
+        jdbc.update("update users set locked_at = " + now() + " where id = ?", userId);
         login(email, PASSWORD).andExpect(status().isForbidden());
 
         auditLine(output, "LOGIN_FAILED", userId, "reason=RATE_LIMITED");
@@ -132,7 +132,7 @@ class AuditLogTests extends IntegrationTest {
         registerVerifiedUserAndLogin(email);
         Cookie first = refreshCookie(email, PASSWORD);
         nextCookie(first);
-        jdbc.update("update refresh_tokens set used_at = used_at - interval 1 minute where used_at is not null"
+        jdbc.update("update refresh_tokens set used_at = used_at - " + interval(1, "minute") + " where used_at is not null"
                 + " and session_id in (select id from user_sessions where user_id = ?)", user(email).getId());
 
         refresh(first).andExpect(status().isUnauthorized());

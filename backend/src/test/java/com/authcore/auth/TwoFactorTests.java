@@ -174,7 +174,7 @@ class TwoFactorTests extends IntegrationTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
 
-        jdbc.update("update totp_credentials set last_failed_at = last_failed_at - interval 16 minute where user_id = ?",
+        jdbc.update("update totp_credentials set last_failed_at = last_failed_at - " + interval(16, "minute") + " where user_id = ?",
                 user(email).getId());
         secondStep(challenge, right).andExpect(status().isOk());
     }
