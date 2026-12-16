@@ -122,7 +122,8 @@ public class OneTimeTokenService {
         if (token == null)
             token = new OneTimeToken(user.getId(), purpose);
         String plain = purpose.isLink() ? randomLinkToken() : randomCode();
-        token.issue(hasher.hash(purpose, purpose.isLink() ? null : user.getId(), plain), email, now);
+        token.issue(hasher.hash(purpose, purpose.isLink() ? null : user.getId(), plain), email, now,
+                purpose.validFor(properties.getLifetimes()));
         tokenRepository.save(token);
         return plain;
     }
@@ -215,7 +216,7 @@ public class OneTimeTokenService {
         vars.put("firstName", StringUtils.capitalize(user.getFirstName()));
         vars.put("lastName", StringUtils.capitalize(user.getLastName()));
         vars.put("token", purpose.isLink() ? link(purpose, plain) : plain);
-        vars.put("validFor", purpose.validForText());
+        vars.put("validFor", TokenPurpose.inWords(purpose.validFor(properties.getLifetimes())));
         vars.put("frontendUrl", properties.getFrontendUrl());
         return new EmailRequested(email != null ? email : user.getEmail(),
                 purpose.emailSubject(properties.getAppName()), purpose.emailTemplate, vars);

@@ -1,5 +1,6 @@
 package com.authcore.auth.security;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
@@ -27,11 +28,13 @@ public class JwtService {
     private static final String SESSION = "sid";
 
     private final AuthConfigProperties.TokenConfigProperties settings;
+    private final Duration lifetime;
     private final SecretKey signingKey;
     private final JwtParser parser;
 
     public JwtService(AuthConfigProperties authConfigProperties) {
         this.settings = authConfigProperties.getToken();
+        this.lifetime = authConfigProperties.getLifetimes().getAccessToken();
         this.signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(settings.getSecretKey()));
         // Issuer and audience: a token that another service (or environment) signed with the
         // same key isn't accepted here.
@@ -53,7 +56,7 @@ public class JwtService {
                 .claim(VERSION, token.tokenVersion())
                 .claim(SESSION, token.sessionId())
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusMillis(settings.getJwtExpiration())))
+                .expiration(Date.from(now.plus(lifetime)))
                 .signWith(signingKey, Jwts.SIG.HS256)
                 .compact();
     }

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
@@ -21,7 +22,6 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -88,6 +88,50 @@ public class AuthConfigProperties {
     private NotificationsConfigProperties notifications = new NotificationsConfigProperties();
     @Valid
     private CaptchaConfigProperties captcha = new CaptchaConfigProperties();
+    @Valid
+    private LifetimesConfigProperties lifetimes = new LifetimesConfigProperties();
+
+    /**
+     * How long everything AuthCore hands out keeps working (auth.lifetimes in
+     * application.yml). The defaults here are the same as there.
+     */
+    @Data
+    @NoArgsConstructor
+    public static class LifetimesConfigProperties {
+        /** The access token sent with every request. */
+        private Duration accessToken = Duration.ofMinutes(15);
+        /** A session ends after this long unused... */
+        private Duration sessionIdle = Duration.ofDays(7);
+        /** ...and this long after the login at the latest, however often it's used. */
+        private Duration sessionMax = Duration.ofDays(30);
+        /** A device not seen for this long counts as new again ("new sign-in" email). */
+        private Duration rememberedDevice = Duration.ofDays(90);
+        private Duration verificationLink = Duration.ofHours(24);
+        private Duration passwordResetCode = Duration.ofMinutes(15);
+        private Duration accountDeletionCode = Duration.ofMinutes(10);
+        /** The code sent to the new address. */
+        private Duration emailChangeCode = Duration.ofMinutes(15);
+        /** The link sent to the old address, which changes the email back. */
+        private Duration emailChangeUndoLink = Duration.ofDays(7);
+        /** Time to type the authenticator code after the password. */
+        private Duration twoFactorLogin = Duration.ofMinutes(5);
+        /** Time to finish signing in at Google. */
+        private Duration googleSignIn = Duration.ofMinutes(5);
+        /** The one-time code that brings the browser back from Google to the web app. */
+        private Duration googleSignInHandover = Duration.ofMinutes(1);
+
+        @AssertTrue(message = "every auth.lifetimes value must be longer than 0")
+        public boolean isEveryLifetimePositive() {
+            return Stream.of(accessToken, sessionIdle, sessionMax, rememberedDevice, verificationLink,
+                    passwordResetCode, accountDeletionCode, emailChangeCode, emailChangeUndoLink, twoFactorLogin,
+                    googleSignIn, googleSignInHandover).allMatch(lifetime -> lifetime != null && lifetime.isPositive());
+        }
+
+        @AssertTrue(message = "auth.lifetimes.session-idle must not be longer than auth.lifetimes.session-max")
+        public boolean isSessionIdleWithinMax() {
+            return sessionIdle == null || sessionMax == null || sessionIdle.compareTo(sessionMax) <= 0;
+        }
+    }
 
     /**
      * Cloudflare Turnstile on the registration form, so that bots can't sign up. Off while
@@ -176,8 +220,8 @@ public class AuthConfigProperties {
     }
 
     /**
-     * Expirations are in milliseconds. Validated at startup: an unset JWT_SECRET_KEY is
-     * bound as the literal text "${JWT_SECRET_KEY}" and would only fail at the first login.
+     * Validated at startup: an unset JWT_SECRET_KEY is bound as the literal text
+     * "${JWT_SECRET_KEY}" and would only fail at the first login.
      */
     @Data
     @NoArgsConstructor
@@ -191,14 +235,6 @@ public class AuthConfigProperties {
         private String issuer;
         @NotBlank
         private String audience;
-        @Positive
-        private long jwtExpiration;
-        /** How long a session lasts after it was last used. */
-        @Positive
-        private long refreshExpiration;
-        /** How long a session lasts at most, however often it's used. */
-        @Positive
-        private long sessionExpiration;
 
         // A check on a boolean, not on the field: the startup error prints the rejected
         // value, and that must not be the key.

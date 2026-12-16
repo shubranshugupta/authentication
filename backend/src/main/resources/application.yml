@@ -142,13 +142,27 @@ auth:
         # is APP_NAME unless JWT_ISSUER is set, and "authcore" if neither is.
         issuer: ${JWT_ISSUER:${APP_NAME:authcore}}
         audience: ${JWT_AUDIENCE:authcore}
-        # 15 minutes. Short, because a stolen access token works until it expires.
-        jwt-expiration: 900000
-        # A session ends 7 days after it was last used, and 30 days after the login at the latest.
-        refresh-expiration: 604800000
-        session-expiration: 2592000000
 
-    # Deletes expired sessions, used refresh tokens older than the refresh expiration, and
+    # How long everything AuthCore hands out keeps working. Write 30s, 15m, 24h or 7d.
+    # Emails and the web app's pages say these times, read from here.
+    lifetimes:
+        # Sessions
+        access-token: 15m           # sent with every request; short, so a stolen one is soon useless
+        session-idle: 7d            # a login ends after this long unused...
+        session-max: 30d            # ...and this long after logging in at the latest
+        remembered-device: 90d      # a device not seen for this long gets a "new sign-in" email again
+        # Codes and links sent by email
+        verification-link: 24h      # in the email after signing up
+        password-reset-code: 15m
+        account-deletion-code: 10m
+        email-change-code: 15m      # sent to the new address
+        email-change-undo-link: 7d  # sent to the old address, to change the email back
+        # Steps of signing in
+        two-factor-login: 5m        # time to type the authenticator code after the password
+        google-sign-in: 5m          # time to finish signing in at Google
+        google-sign-in-handover: 1m # the one-time code that brings the browser back from Google
+
+    # Deletes expired sessions, used refresh tokens older than a session's idle lifetime, and
     # expired codes (M5). Hourly at minute 7; Spring's cron format is "second minute hour
     # day month weekday", and "-" turns the job off.
     cleanup:

@@ -3,6 +3,7 @@ package com.authcore.auth.token;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 
 import org.hibernate.annotations.JdbcTypeCode;
@@ -75,12 +76,12 @@ public class OneTimeToken {
     }
 
     /** Makes this the new, unused token. The old one stops working. */
-    void issue(String tokenHash, @Nullable String email, Instant now) {
+    void issue(String tokenHash, @Nullable String email, Instant now, Duration validFor) {
         this.tokenHash = tokenHash;
         this.email = email;
         this.attempts = 0;
         this.issuedAt = now;
-        this.expiresAt = now.plus(purpose.validFor);
+        this.expiresAt = now.plus(validFor);
         this.consumedAt = null;
     }
 

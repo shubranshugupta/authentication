@@ -91,6 +91,20 @@ class FrontendSupportTests extends IntegrationTest {
         refreshFrom(WEB_APP, cookie).andExpect(status().isUnauthorized());
     }
 
+    /** The times its pages mention, so they stay right if auth.lifetimes changes. */
+    @Test
+    void theWebAppIsToldTheLifetimesItsPagesMention() throws Exception {
+        mvc.perform(get("/api/v1/auth/settings"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lifetimes.verificationLink").value("PT24H"))
+                .andExpect(jsonPath("$.lifetimes.passwordResetCode").value("PT15M"))
+                .andExpect(jsonPath("$.lifetimes.accountDeletionCode").value("PT10M"))
+                .andExpect(jsonPath("$.lifetimes.emailChangeCode").value("PT15M"))
+                .andExpect(jsonPath("$.lifetimes.emailChangeUndoLink").value("P7D"))
+                .andExpect(jsonPath("$.lifetimes.sessionIdle").value("P7D"))
+                .andExpect(jsonPath("$.lifetimes.sessionMax").value("P30D"));
+    }
+
     @Test
     void anotherSiteCantUseAnyEndpointThroughABrowser() throws Exception {
         mvc.perform(post("/api/v1/auth/login").header(HttpHeaders.ORIGIN, OTHER_SITE)

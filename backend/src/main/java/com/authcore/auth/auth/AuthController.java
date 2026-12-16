@@ -20,7 +20,6 @@ import com.authcore.auth.common.MsgResponse;
 import com.authcore.auth.ratelimit.RateLimit;
 import com.authcore.auth.ratelimit.RateLimiter;
 import com.authcore.auth.session.ClientInfo;
-import com.authcore.auth.session.DeviceService;
 import com.authcore.auth.social.GoogleSignIn;
 import com.authcore.auth.user.account.EmailChangeService;
 
@@ -100,12 +99,14 @@ public class AuthController {
         if (login.challenge() != null)
             // No cookies yet: the device cookie comes with the session.
             return ResponseEntity.ok(AuthResponse.secondFactorRequired(login.challenge()));
-        return tokens(login.tokens(), cookie(DEVICE_COOKIE, login.deviceId(), DeviceService.REMEMBERED_FOR));
+        return tokens(login.tokens(), cookie(DEVICE_COOKIE, login.deviceId(),
+                authConfigProperties.getLifetimes().getRememberedDevice()));
     }
 
     /**
      * What the web app needs to know before anyone logs in: whether Google sign-in is on,
-     * and the CAPTCHA's site key. Kept 5 minutes by browsers: it only changes with a restart.
+     * the CAPTCHA's site key, and the lifetimes its pages mention. Kept 5 minutes by
+     * browsers: it only changes with a restart.
      */
     @GetMapping("/settings")
     public ResponseEntity<PublicSettings> settings() {
@@ -113,7 +114,8 @@ public class AuthController {
                 ? new PublicSettings.Captcha(PublicSettings.Captcha.TURNSTILE, captchaCheck.siteKey())
                 : null;
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
-                .body(new PublicSettings(googleSignIn.getIfAvailable() != null, captcha));
+                .body(new PublicSettings(googleSignIn.getIfAvailable() != null, captcha,
+                        PublicSettings.Lifetimes.of(authConfigProperties.getLifetimes())));
     }
 
     @PostMapping("/refresh")
