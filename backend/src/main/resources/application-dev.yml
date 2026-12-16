@@ -6,8 +6,8 @@ spring:
     config:
         import: optional:file:./env.properties
 
+    # The URL is built from auth.database below (DatabaseSettings).
     datasource:
-        url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3307}/${DB_DATABASE:auth}
         username: ${DB_USER:auth}
         password: ${DB_PASSWORD:auth}
 
@@ -29,6 +29,14 @@ spring:
 
 auth:
     frontend-url: ${FRONTEND_URL:http://localhost:3000}
+    # MySQL by default; DB_TYPE=postgresql for PostgreSQL. The ports match docker-compose.yml
+    # and docker-compose.postgres.yml, clear of a database already installed on 3306 or 5432.
+    database:
+        host: ${DB_HOST:localhost}
+        name: ${DB_DATABASE:auth}
+        default-port:
+            mysql: 3307
+            postgresql: 5433
     notifications:
         # DEVELOPMENT ONLY, and public: the same default as the notification service's dev
         # profile, so the two work together without setup. prod has no default.

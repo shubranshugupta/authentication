@@ -5,8 +5,8 @@
 # The startup stops, naming all of them, if one of the variables without a default is
 # missing or empty (M3).
 spring:
+    # The URL is built from auth.database below (DatabaseSettings).
     datasource:
-        url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_DATABASE}
         username: ${DB_USER}
         password: ${DB_PASSWORD}
 
@@ -45,6 +45,13 @@ springdoc:
         enabled: ${API_DOCS_ENABLED:false}
 
 auth:
+    database:
+        host: ${DB_HOST}
+        name: ${DB_DATABASE}
+        default-port:
+            mysql: 3306
+            postgresql: 5432
+
     # Checked before anything starts (RequiredSettings). Every variable above that has no
     # default belongs here.
     required-settings: >-

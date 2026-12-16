@@ -8,8 +8,8 @@ import org.springframework.transaction.support.TransactionOperations;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Runs an action in one database transaction, and again if MySQL rolled it back because of
- * a deadlock. Unlike @Transactional, the caller is outside the transaction: it can throw
+ * Runs an action in one database transaction, and again if the database rolled it back
+ * because of a deadlock. Unlike @Transactional, the caller is outside the transaction: it can throw
  * after the commit, which would otherwise roll everything back.
  */
 @Component
