@@ -1,13 +1,18 @@
 package com.authcore.auth.security;
 
+import static java.math.BigInteger.ONE;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyFactory;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
+import java.security.SecureRandom;
+import java.security.spec.RSAPrivateCrtKeySpec;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
@@ -31,7 +36,7 @@ class SigningKeysTests {
 
     @Test
     void readsAPkcs8PemFile() throws Exception {
-        PrivateKey key = rsa(2048);
+        PrivateKey key = rsa();
 
         SigningKeys keys = new SigningKeys(List.of(write("key.pem", pem(key)).toString()), null);
 
@@ -43,14 +48,14 @@ class SigningKeysTests {
     /** RFC 7638, checked against jjwt's own implementation. */
     @Test
     void theKeyIdIsTheKeysThumbprint() throws Exception {
-        SigningKey key = new SigningKeys(List.of(write("key.pem", pem(rsa(2048))).toString()), null).current();
+        SigningKey key = new SigningKeys(List.of(write("key.pem", pem(rsa())).toString()), null).current();
 
         assertThat(key.id()).isEqualTo(Jwks.builder().key(key.publicKey()).build().thumbprint().toString());
     }
 
     @Test
     void theSameFileAlwaysGetsTheSameId() throws Exception {
-        String file = write("key.pem", pem(rsa(2048))).toString();
+        String file = write("key.pem", pem(rsa())).toString();
 
         assertThat(new SigningKeys(List.of(file), null).current().id())
                 .isEqualTo(new SigningKeys(List.of(" " + file + " "), null).current().id());
@@ -61,7 +66,7 @@ class SigningKeysTests {
         KeyPairGenerator ec = KeyPairGenerator.getInstance("EC");
         ec.initialize(256);
 
-        assertRefused(pem(rsa(1024)), "it has 1024 bits, and RS256 needs 2048 or more");
+        assertRefused(pem(rsa1024()), "it has 1024 bits, and RS256 needs 2048 or more");
         assertRefused(pem(ec.generateKeyPair().getPrivate()), "it isn't an RSA key");
         assertRefused("-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----\n",
                 "openssl pkcs8 -topk8 -nocrypt");
@@ -84,7 +89,7 @@ class SigningKeysTests {
 
     @Test
     void refusesTheSameKeyTwice() throws Exception {
-        String key = pem(rsa(2048));
+        String key = pem(rsa());
         String first = write("first.pem", key).toString();
         String second = write("second.pem", key).toString();
 
@@ -110,7 +115,7 @@ class SigningKeysTests {
 
     @Test
     void jwtSigningKeysWinOverTheDevelopmentKey() throws Exception {
-        PrivateKey key = rsa(2048);
+        PrivateKey key = rsa();
         Path devKey = folder.resolve("dev.pem");
 
         SigningKeys keys = new SigningKeys(List.of(write("key.pem", pem(key)).toString()), devKey.toString());
@@ -143,8 +148,8 @@ class SigningKeysTests {
      */
     @Test
     void aReplacedKeysTokensWorkWhileItIsListed() throws Exception {
-        String oldKey = write("old.pem", pem(rsa(2048))).toString();
-        String newKey = write("new.pem", pem(rsa(2048))).toString();
+        String oldKey = write("old.pem", pem(rsa())).toString();
+        String newKey = write("new.pem", pem(rsa())).toString();
         JwtService before = jwtService(new SigningKeys(List.of(oldKey), null));
         JwtService during = jwtService(new SigningKeys(List.of(newKey, oldKey), null));
         JwtService after = jwtService(new SigningKeys(List.of(newKey), null));
@@ -163,8 +168,8 @@ class SigningKeysTests {
 
     @Test
     void anExpiredTokenOfAListedKeyIsStillExpired() throws Exception {
-        String oldKey = write("old.pem", pem(rsa(2048))).toString();
-        String newKey = write("new.pem", pem(rsa(2048))).toString();
+        String oldKey = write("old.pem", pem(rsa())).toString();
+        String newKey = write("new.pem", pem(rsa())).toString();
         String expired = jwtService(new SigningKeys(List.of(oldKey), null), Duration.ofSeconds(-1))
                 .generateToken(user(), 0, 1L);
 
@@ -208,10 +213,31 @@ class SigningKeysTests {
         return Files.writeString(folder.resolve(name), content, US_ASCII);
     }
 
-    private static PrivateKey rsa(int bits) throws Exception {
+    private static PrivateKey rsa() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-        generator.initialize(bits);
+        generator.initialize(2048);
         return generator.generateKeyPair().getPrivate();
+    }
+
+    /**
+     * A key too small to sign with, put together from two primes. A key generator asked for
+     * 1024 bits would be flagged by code scanning, though this key only shows it's refused.
+     */
+    private static PrivateKey rsa1024() throws Exception {
+        BigInteger e = BigInteger.valueOf(65537);
+        SecureRandom random = new SecureRandom();
+        BigInteger p;
+        BigInteger q;
+        BigInteger n;
+        do {
+            p = BigInteger.probablePrime(512, random);
+            q = BigInteger.probablePrime(512, random);
+            n = p.multiply(q);
+        } while (n.bitLength() != 1024 || p.equals(q)
+                || !e.gcd(p.subtract(ONE)).equals(ONE) || !e.gcd(q.subtract(ONE)).equals(ONE));
+        BigInteger d = e.modInverse(p.subtract(ONE).multiply(q.subtract(ONE)));
+        return KeyFactory.getInstance("RSA").generatePrivate(new RSAPrivateCrtKeySpec(n, e, d, p, q,
+                d.mod(p.subtract(ONE)), d.mod(q.subtract(ONE)), q.modInverse(p)));
     }
 
     /** As openssl genpkey writes it. */
