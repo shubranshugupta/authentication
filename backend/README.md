@@ -509,7 +509,7 @@ For a leaked key, skip the wait: remove it at once. Everyone whose token it sign
 - **Set every required setting.** Generate new keys for production, back up `TOTP_ENCRYPTION_KEY`, and make the [signing keys](#signing-keys). Choose `PUBLIC_URL` for good: the apps that check tokens are told it. Set `CORS_ALLOWED_ORIGINS` to your web app's origin: production refuses to start without it.
 - **Back up the database** (users, sessions, two-factor secrets, the outbox), and test a restore. Without `TOTP_ENCRYPTION_KEY`, a restored database's two-factor secrets can't be read.
 - **Keep the database, Redis and RabbitMQ on a private network.** Set `DB_SSL_MODE=verify-identity` (or at least `required`) when the database is reached over a network: by default the drivers use TLS when the server offers it, without checking its certificate. Redis TLS is `REDIS_SSL_ENABLED`, RabbitMQ's is on by default.
-- **Keep the management port (8081) internal.** It needs no login. Don't route it through your reverse proxy.
+- **Keep the management port (8081) internal.** It needs no login. Don't route it through your reverse proxy, except the one [uptime check](#an-uptime-check) address.
 - **Behind a reverse proxy, set `FORWARD_HEADERS_STRATEGY=native`.** Otherwise every user shares the proxy's IP address, and so its rate limits. Without a proxy, keep `none`, or clients could fake their address.
 - **Web app on a different domain** from the API: set `AUTH_COOKIE_SAME_SITE=None` (this needs HTTPS), and list the app's origin in `CORS_ALLOWED_ORIGINS`.
 - **Email:** run the notification service and RabbitMQ next to this app (its image is published with this one), with the **same new** `NOTIFICATION_PAYLOAD_KEY` on both. Set up RabbitMQ's users and TLS, and load the alert rules, as [deploy/README.md](../deploy/README.md) explains. `FRONTEND_URL` must be a URL your users can open: the links in the emails point there.
@@ -525,6 +525,28 @@ On `MANAGEMENT_PORT` (8081):
 | `/actuator/health/readiness` | Can it take requests? Needs the database. Not Redis: without Redis the app works, just without rate limits. Not RabbitMQ: without it, emails wait in the outbox. |
 | `/actuator/health` | All checks, without details |
 | `/actuator/prometheus` | Metrics for [Prometheus](https://prometheus.io) |
+
+The Docker image's `HEALTHCHECK` asks `/actuator/health/readiness`, so `docker ps` shows the app as `healthy`, and Compose can wait for it (`depends_on: condition: service_healthy`).
+
+#### An uptime check
+
+To hear when the API is down without running Prometheus, let a free uptime service (UptimeRobot or Better Stack, for example) call it every few minutes. It emails you when the check fails.
+
+Your reverse proxy makes the readiness check public under one address, and nothing else of port 8081. With Caddy:
+
+```
+api.example.com {
+	handle /health {
+		rewrite * /actuator/health/readiness
+		reverse_proxy app:8081
+	}
+	reverse_proxy app:8080
+}
+```
+
+With nginx: `location = /health { proxy_pass http://app:8081/actuator/health/readiness; }`.
+
+`https://api.example.com/health` then answers `200` with `{"status":"UP",...}`, or `503` when the database can't be reached. It names the checks (`db`, `readinessState`) and their status, nothing more. Point the uptime service at it, and have it alert when it gets anything but `200`.
 
 Besides the usual JVM, HTTP and connection-pool metrics:
 
