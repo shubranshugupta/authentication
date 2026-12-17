@@ -535,7 +535,7 @@ Besides the usual JVM, HTTP and connection-pool metrics:
 | `authcore_rate_limit_redis_failures_total` | Redis errors. Each one switches rate limits off for a few seconds, so alert on it. |
 | `authcore_outbox_pending` | emails in the outbox not yet published to RabbitMQ |
 | `authcore_outbox_oldest_seconds` | how long the oldest of them has waited. Alert when it stays above a few minutes. |
-| `authcore_outbox_published_total{outcome}` | publishes to RabbitMQ that were confirmed (`published`) or will be tried again (`failed`) |
+| `authcore_outbox_published_total{outcome}` | publishes to RabbitMQ that were confirmed (`published`) or will be tried again (`failed`). While they fail, the outbox is tried less and less often, up to every 30 seconds, and the log gets one warning when it starts failing and one line when it works again. |
 
 ### Logs
 

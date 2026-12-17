@@ -219,6 +219,8 @@ auth:
         payload-key: ${NOTIFICATION_PAYLOAD_KEY:}
         # How often the relay publishes the outbox, in milliseconds.
         relay-interval-ms: 1000
+        # While RabbitMQ can't take them, the relay tries less and less often, up to this.
+        relay-max-backoff-ms: 30000
 
     # Browser frontends allowed to call the API. Comma-separated exact origins
     # (scheme://host:port), never "*". Defaults: React (3000) and Vite (5173) dev servers;
