@@ -156,7 +156,7 @@ After a change, run `docker compose up -d`: only the services whose settings cha
 
 | Setting | How |
 |---|---|
-| `RABBITMQ_API_PASSWORD`, `RABBITMQ_NOTIFICATION_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET_KEY` | Change it in `.env`, then run `./setup.sh`. A new `JWT_SECRET_KEY` only interrupts logins that are halfway through. |
+| `RABBITMQ_API_PASSWORD`, `RABBITMQ_NOTIFICATION_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET_KEY` | Change it in `.env`, then run `./setup.sh`. A new `JWT_SECRET_KEY` interrupts logins that are halfway through, and makes the codes and links already emailed stop working: users ask for new ones. |
 | `DB_PASSWORD` | First `docker compose exec postgres psql -U auth -c "ALTER USER auth PASSWORD 'new-password'"`, then change it in `.env` and run `docker compose up -d`. |
 | `RABBITMQ_ADMIN_PASSWORD` | `docker compose exec rabbitmq rabbitmqctl change_password admin 'new-password'`, then change it in `.env`. |
 | `NOTIFICATION_PAYLOAD_KEY` | Follow [the runbook](../../notification-service/RUNBOOK.md#changing-notification_payload_key), so no email waiting in the queue is lost. |

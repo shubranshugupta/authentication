@@ -64,7 +64,14 @@ backend, and read the verification links and codes from Mailpit's API:
   off. The test computes the app's codes from the setup key. It takes up to two minutes,
   because each code has to come from a new 30-second window.
 - **accessibility**: [axe](https://github.com/dequelabs/axe-core) on every page, in the
-  light and the dark theme, against WCAG 2.1 A and AA.
+  light and the dark theme, against WCAG 2.1 A and AA; the admin pages too, with
+  `E2E_ADMIN_EMAIL`.
+- **branding**: only in the branded run (`E2E_APP_NAME`). The company's name and logo in
+  the app and the emails, a replaced email template, and the CAPTCHA.
+
+Every test also fails if a page breaks the Content Security Policy (`e2e/fixtures.ts`).
+Only the Docker image sends the policy, so this only catches something in a run against
+the image (`E2E_APP_URL`), as CI's branded run is.
 
 Start the backend and its services as in its [README](../backend/README.md#quick-start), then:
 

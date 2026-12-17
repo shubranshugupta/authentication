@@ -119,7 +119,7 @@ The people in the screenshots are made up.
 - Emails through a transactional outbox and RabbitMQ: never lost, retried while the mail server is down, and kept in a dead-letter queue when they can't be sent.
 - Health checks and Prometheus metrics on a separate port, alert rules for the email path, and a [runbook](notification-service/RUNBOOK.md) for when they fire.
 - JSON logs with a trace ID per request.
-- OpenAPI documentation with Swagger UI.
+- OpenAPI documentation with Swagger UI, and an `openapi.json` with every release.
 - MySQL or PostgreSQL, picked with one setting (`DB_TYPE`), with Flyway migrations for each and a test that keeps their schemas the same.
 - A Docker image for each part: the API, the notification service, and the web app served by nginx with strict security headers.
 - An install kit for one server: Docker Compose with HTTPS through Caddy, PostgreSQL, nightly backups, a restore script, and scripts that set it up and check it.
@@ -236,9 +236,9 @@ Each release is published to Docker Hub as one repository, `<DOCKERHUB_USERNAME>
 
 | Tag | Image |
 |---|---|
-| `api-1.2.0`, `api-1.2`, `api-latest` | The API |
-| `web-1.2.0`, `web-1.2`, `web-latest` | The web app |
-| `notification-1.2.0`, `notification-1.2`, `notification-latest` | The notification service |
+| `api-2.0.0`, `api-2.0`, `api-latest` | The API |
+| `web-2.0.0`, `web-2.0`, `web-latest` | The web app |
+| `notification-2.0.0`, `notification-2.0`, `notification-latest` | The notification service |
 
 ```bash
 docker pull <DOCKERHUB_USERNAME>/authcore:api-latest
@@ -246,14 +246,19 @@ docker pull <DOCKERHUB_USERNAME>/authcore:web-latest
 docker pull <DOCKERHUB_USERNAME>/authcore:notification-latest
 ```
 
-To publish a release, tag a commit on `main` whose CI passed, and push the tag. The [Release workflow](.github/workflows/release.yml) builds the three images and pushes them:
+To publish a release:
+
+1. In [`CHANGELOG.md`](CHANGELOG.md), rename the **Unreleased** section to the version and the date, e.g. `## [2.1.0] - 2027-02-01`, and merge that into `main`.
+2. Tag the commit on `main`, once its CI has passed, and push the tag:
 
 ```bash
-git tag v1.2.0
-git push origin v1.2.0
+git tag v2.1.0
+git push origin v2.1.0
 ```
 
-A pre-release such as `v1.3.0-rc.1` gets only its own tags (`api-1.3.0-rc.1`, `web-1.3.0-rc.1`, `notification-1.3.0-rc.1`) and moves neither `1.3` nor `latest`.
+The [Release workflow](.github/workflows/release.yml) builds the three images and pushes them. It then creates the release on GitHub, with the version's section of the changelog as its notes, and [`docs/openapi.json`](docs/openapi.json) attached. Without that section, it stops before publishing anything.
+
+A pre-release such as `v2.1.0-rc.1` gets only its own tags (`api-2.1.0-rc.1`, `web-2.1.0-rc.1`, `notification-2.1.0-rc.1`) and moves neither `2.1` nor `latest`. Its notes are its own section of the changelog, or the **Unreleased** section.
 
 Setup, once, in the GitHub repository's **Settings → Secrets and variables → Actions**:
 
@@ -297,20 +302,35 @@ authentication/
 ├── examples/node-api/       A small API of your own that accepts AuthCore's tokens, run against AuthCore in CI
 ├── docker-compose.yml       MySQL, Redis, Mailpit, RabbitMQ and the notification service; with --profile app, the API and web app too
 ├── docker-compose.postgres.yml  On top of it: PostgreSQL instead of MySQL
-├── docs/                    Checking AuthCore's tokens in your API; the screenshots in this README
-└── .github/                 CI, releases to Docker Hub, CodeQL and Dependabot
+├── docs/                    The docs for running and building on AuthCore, openapi.json, the screenshots
+├── .github/                 CI, releases, CodeQL, Dependabot and the issue templates
+├── CHANGELOG.md             What changed in each release
+├── CONTRIBUTING.md          Setting up, the checks, and pull requests
+└── SECURITY.md              Reporting a vulnerability
 ```
 
 ## Documentation
 
-- **[Backend README](backend/README.md)**: configuration, how emails leave through the outbox, how each feature works, the full API reference, running in production with Docker, signing keys, health checks and metrics.
+**[The docs](docs/README.md)** list everything by what you're doing. The main pages:
+
+- **[Installing on a server](deploy/compose/README.md)**: everything on one server with Docker Compose. Setup, checks, updates, backups and restoring, your brand, and changing passwords and keys.
+- **[Every setting](docs/configuration.md)**: each setting of the three services, in one place.
+- **[Customising AuthCore](docs/customising.md)**: your name, logo and emails, who can sign up, admins and lifetimes.
+- **[Connecting your apps](docs/connecting-apps.md)**: your own web or mobile app on AuthCore's API.
 - **[Checking AuthCore tokens in your API](docs/checking-tokens.md)**: for the developers of your other services. What a token says, what to check, and examples for Spring Boot, Node, Python, Go and .NET.
+- **[Security model](docs/security.md)**: what AuthCore protects and how, and what you're responsible for.
+- **[Versions and upgrades](docs/upgrading.md)**: what a version promises, and how to upgrade. The [changelog](CHANGELOG.md) lists each release.
+
+And for each part:
+
+- **[Backend README](backend/README.md)**: configuration, how emails leave through the outbox, how each feature works, the full API reference, running in production with Docker, signing keys, health checks and metrics.
 - **[Frontend README](frontend/README.md)**: the pages, scripts, unit and end-to-end tests, accessibility, and the Docker image.
 - **[Notification service README](notification-service/README.md)**: the message format, retries and dead letters, sending real email, settings and tests.
 - **[Notification service runbook](notification-service/RUNBOOK.md)**: what to do when an email alert fires, and how to change `NOTIFICATION_PAYLOAD_KEY`.
-- **[Installing on a server](deploy/compose/README.md)**: everything on one server with Docker Compose. Setup, checks, updates, backups and restoring, your brand, and changing passwords and keys.
 - **[Deployment](deploy/README.md)**: RabbitMQ's users, plugins and TLS for production, and the Prometheus alert rules.
-- **API docs**: Swagger UI at http://localhost:8080/swagger-ui.html while the backend runs.
+- **API docs**: Swagger UI at http://localhost:8080/swagger-ui.html while the backend runs, and [`docs/openapi.json`](docs/openapi.json).
+
+**Contributing:** see [CONTRIBUTING.md](CONTRIBUTING.md). **A vulnerability:** see [SECURITY.md](SECURITY.md).
 
 ## License
 

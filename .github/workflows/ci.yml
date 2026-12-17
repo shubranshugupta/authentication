@@ -80,9 +80,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # With the script that writes a release's notes, which only runs at a release.
       - name: Check the scripts
-        working-directory: deploy
-        run: docker run --rm -v "$PWD:/w" -w /w koalaman/shellcheck:v0.12.0 -s sh compose/*.sh rabbitmq/setup.sh
+        run: >-
+          docker run --rm -v "$PWD:/w" -w /w koalaman/shellcheck:v0.12.0 -s sh
+          deploy/compose/*.sh deploy/rabbitmq/setup.sh .github/release-notes.sh
 
       - name: Check the compose file, with every setting filled in
         working-directory: deploy/compose

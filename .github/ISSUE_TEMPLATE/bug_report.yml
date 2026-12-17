@@ -1,0 +1,73 @@
+name: Bug report
+description: Something in AuthCore doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. **A vulnerability?** Don't report it here: follow [SECURITY.md](https://github.com/shubranshugupta/authentication/blob/main/SECURITY.md).
+
+        Leave out passwords, keys, tokens and emailed codes, and your users' emails.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, step by step, and what happened.
+      placeholder: |
+        1. Register with ...
+        2. Click ...
+        3. The page says ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: AuthCore's version, from the images' tags or the git tag. "main" if you built it yourself.
+      placeholder: 2.0.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      multiple: true
+      options:
+        - The API (backend)
+        - The web app
+        - The notification service (emails)
+        - The install kit (deploy/compose)
+        - The docs
+        - Not sure
+
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - PostgreSQL
+        - MySQL
+        - Not relevant
+
+  - type: textarea
+    id: setup
+    attributes:
+      label: How you run it
+      description: The install kit, your own Docker setup, Kubernetes, or the services run by hand; and the browser, if it's about the web app.
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The relevant lines from the services' logs, or the error's `code` and `traceId`. Check them for anything private first.
+      render: text
