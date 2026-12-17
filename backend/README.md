@@ -79,7 +79,7 @@ cp env.properties.example env.properties
 Fill in the two required keys. `openssl` comes with Git Bash on Windows.
 
 ```bash
-openssl rand -base64 48   # → JWT_SECRET_KEY: signs the steps of a login that the app reads back itself
+openssl rand -base64 48   # → JWT_SECRET_KEY: for what the app reads back itself, never an access token
 openssl rand -base64 32   # → TOTP_ENCRYPTION_KEY: encrypts two-factor secrets. Keep it safe.
 ```
 
@@ -166,7 +166,7 @@ Every setting is an environment variable. In development, the app also reads `en
 | `REDIS_SSL_ENABLED` | `false` | TLS to Redis, in prod. |
 | **Keys** | | |
 | `JWT_SIGNING_KEYS` | a key the app makes, in dev | The RSA keys that sign the access tokens: paths of PEM files, separated by commas. The first one signs. **Required** in prod. See [Signing keys](#signing-keys). |
-| `JWT_SECRET_KEY` | none | **Required.** Signs what the app reads back itself: the step between the password and the two-factor code, and the Google sign-in. Never an access token. Base64, at least 32 bytes. |
+| `JWT_SECRET_KEY` | none | **Required.** For what the app reads back itself, never an access token: it signs the step between the password and the two-factor code, protects the Google sign-in, and keys the hashes of the emailed codes and links. Changing it makes the codes and links already sent stop working. Base64, at least 32 bytes. |
 | `TOTP_ENCRYPTION_KEY` | none | **Required.** Encrypts the two-factor secrets: base64, exactly 32 bytes. If it changes or is lost, everyone's two-factor codes stop working. |
 | **Tokens** | | |
 | `PUBLIC_URL` | `http://localhost:8080` (dev) | Where this API is reachable from outside, e.g. `https://auth.example.com`. The access tokens' issuer (`iss`), and where other apps find the keys to check them: `PUBLIC_URL/.well-known/jwks.json`. **Required** in prod. Choose it once: changing it makes every access token invalid, and every app that checks them must be told. |
@@ -262,7 +262,7 @@ This section is for client developers: the rules your web or mobile app has to f
 
 ### Security emails
 
-The owner is emailed when something happens to their account, with the time (UTC), the IP address and the device. These emails can't be turned off.
+The owner is emailed when something happens to their account, with the time (UTC), the IP address and the device. These emails can't be turned off. Their subjects name your app (`APP_NAME`): with the default, they read as below.
 
 | Subject | Sent when |
 |---|---|
@@ -359,7 +359,7 @@ Over a limit, the answer is `429 TOO_MANY_REQUESTS`, with a `Retry-After` header
 
 ## API reference
 
-The interactive version is at http://localhost:8080/swagger-ui.html while the app runs in development.
+The interactive version is at http://localhost:8080/swagger-ui.html while the app runs in development. The same description is in [`docs/openapi.json`](../docs/openapi.json), and attached to every release, for code generators and API tools.
 
 ### Authentication
 
@@ -462,6 +462,8 @@ Every error is a `ProblemDetail` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9
 
 ## Running in production
 
+**To run everything on one server,** use [the install kit](../deploy/compose/README.md): it sets up the settings below, HTTPS, the database and backups for you. This section is for running the API your own way.
+
 ### Docker
 
 From the `backend` folder:
@@ -507,7 +509,7 @@ For a leaked key, skip the wait: remove it at once. Everyone whose token it sign
 ### Checklist
 
 - **Set every required setting.** Generate new keys for production, back up `TOTP_ENCRYPTION_KEY`, and make the [signing keys](#signing-keys). Choose `PUBLIC_URL` for good: the apps that check tokens are told it. Set `CORS_ALLOWED_ORIGINS` to your web app's origin: production refuses to start without it.
-- **Back up the database** (users, sessions, two-factor secrets, the outbox), and test a restore. Without `TOTP_ENCRYPTION_KEY`, a restored database's two-factor secrets can't be read.
+- **Back up the database** (users, sessions, two-factor secrets, the outbox), and test a restore. The [install kit](../deploy/compose/README.md#backups) does it nightly. Without `TOTP_ENCRYPTION_KEY`, a restored database's two-factor secrets can't be read.
 - **Keep the database, Redis and RabbitMQ on a private network.** Set `DB_SSL_MODE=verify-identity` (or at least `required`) when the database is reached over a network: by default the drivers use TLS when the server offers it, without checking its certificate. Redis TLS is `REDIS_SSL_ENABLED`, RabbitMQ's is on by default.
 - **Keep the management port (8081) internal.** It needs no login. Don't route it through your reverse proxy, except the one [uptime check](#an-uptime-check) address.
 - **Behind a reverse proxy, set `FORWARD_HEADERS_STRATEGY=native`.** Otherwise every user shares the proxy's IP address, and so its rate limits. Without a proxy, keep `none`, or clients could fake their address.
@@ -635,7 +637,7 @@ Packages under `com.authcore.auth`, grouped by feature:
 
 ### Contributing
 
-Contributions are welcome. Fork the repository, make your change on a branch with tests, check that `./mvnw verify` passes, and open a pull request.
+Contributions are welcome: see [CONTRIBUTING.md](../CONTRIBUTING.md). After a change to the API, write `docs/openapi.json` again (`./mvnw test -Dtest=ApiDocsTests -Dopenapi.write=true`) and commit it with the change: a test fails while it differs from the API.
 
 ## License
 
