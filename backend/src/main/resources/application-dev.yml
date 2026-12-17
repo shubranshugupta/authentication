@@ -29,6 +29,7 @@ spring:
 
 auth:
     frontend-url: ${FRONTEND_URL:http://localhost:3000}
+    public-url: ${PUBLIC_URL:http://localhost:8080}
     # Without JWT_SIGNING_KEYS: the key that signs access tokens, made in this file at the
     # first start (in backend/, git-ignored like every *.pem), so tokens survive a restart.
     token:

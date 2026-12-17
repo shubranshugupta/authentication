@@ -29,12 +29,14 @@ public class JwtService {
     private static final String SESSION = "sid";
 
     private final AuthConfigProperties.TokenConfigProperties settings;
+    private final String issuer;
     private final Duration lifetime;
     private final SigningKeys keys;
     private final JwtParser parser;
 
     public JwtService(AuthConfigProperties authConfigProperties, SigningKeys keys) {
         this.settings = authConfigProperties.getToken();
+        this.issuer = authConfigProperties.issuer();
         this.lifetime = authConfigProperties.getLifetimes().getAccessToken();
         this.keys = keys;
         // The key the token names, if it's one of ours. A token without one (such as those
@@ -47,7 +49,7 @@ public class JwtService {
                 .keyLocator(header -> keys.find(header instanceof ProtectedHeader signed ? signed.getKeyId() : null)
                         .map(SigningKeys.SigningKey::publicKey)
                         .orElseThrow(() -> new InvalidTokenException(INVALID_TOKEN)))
-                .requireIssuer(settings.getIssuer())
+                .requireIssuer(issuer)
                 .requireAudience(settings.getAudience())
                 .build();
     }
@@ -58,7 +60,7 @@ public class JwtService {
         return Jwts.builder()
                 .header().keyId(key.id()).and()
                 .id(UUID.randomUUID().toString())
-                .issuer(settings.getIssuer())
+                .issuer(issuer)
                 .audience().add(settings.getAudience()).and()
                 // The public id, not the email: an email can belong to another account later.
                 .subject(token.userId().toString())

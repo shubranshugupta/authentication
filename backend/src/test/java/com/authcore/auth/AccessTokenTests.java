@@ -43,7 +43,7 @@ class AccessTokenTests extends IntegrationTest {
         Claims claims = claims(registerVerifiedUserAndLogin(email));
 
         assertThat(claims.getSubject()).isEqualTo(user(email).getPublicId().toString());
-        assertThat(claims.getIssuer()).isEqualTo("authcore");
+        assertThat(claims.getIssuer()).isEqualTo("https://auth.authcore.test"); // PUBLIC_URL, without its "/"
         assertThat(claims.getAudience()).containsExactly("authcore");
         assertThat(claims.get("ver", Integer.class)).isZero();
         assertThat(claims.get("sid", Long.class)).isPositive();

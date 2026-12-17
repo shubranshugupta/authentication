@@ -59,6 +59,38 @@ public class AuthConfigProperties {
         }
     }
 
+    /**
+     * Where the API is reachable from outside, e.g. https://auth.example.com (PUBLIC_URL). The
+     * issuer of access tokens, unless JWT_ISSUER says otherwise, and the address other apps
+     * find the public keys at. Chosen once: changing it makes every access token invalid, and
+     * every app that checks them must be told.
+     */
+    private String publicUrl;
+
+    @AssertTrue(message = "auth.public-url (PUBLIC_URL) must be a URL like https://auth.example.com")
+    public boolean isPublicUrlValid() {
+        try {
+            URI url = new URI(String.valueOf(publicUrl));
+            return ("https".equals(url.getScheme()) || "http".equals(url.getScheme())) && url.getHost() != null
+                    && url.getQuery() == null && url.getFragment() == null && url.getUserInfo() == null;
+        } catch (URISyntaxException e) {
+            return false;
+        }
+    }
+
+    /** An address of the API, e.g. "/.well-known/jwks.json". */
+    public String publicAddress(String path) {
+        return StringUtils.trimTrailingCharacter(publicUrl, '/') + path;
+    }
+
+    /**
+     * The "iss" of every access token: JWT_ISSUER if it's set, otherwise PUBLIC_URL without a
+     * trailing slash. Apps compare it exactly, character by character.
+     */
+    public String issuer() {
+        return StringUtils.hasText(token.getIssuer()) ? token.getIssuer().strip() : publicAddress("");
+    }
+
     /** A page of the web app, e.g. "/verify-email". */
     public String frontendPage(String path) {
         return StringUtils.trimTrailingCharacter(frontendUrl, '/') + path;
@@ -236,9 +268,9 @@ public class AuthConfigProperties {
         private List<String> signingKeys = new ArrayList<>();
         /** The dev profile's signing key, used when JWT_SIGNING_KEYS is empty. */
         private @Nullable String devKeyFile;
-        /** The "iss" and "aud" of every access token. Tokens with others are refused. */
-        @NotBlank
-        private String issuer;
+        /** JWT_ISSUER: the "iss" of every access token, if not PUBLIC_URL (see issuer()). */
+        private @Nullable String issuer;
+        /** The "aud" of every access token. Tokens with others are refused. */
         @NotBlank
         private String audience;
 
