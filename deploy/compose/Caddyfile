@@ -1,0 +1,26 @@
+# HTTPS for the web app and the API. Caddy gets a certificate for each domain from Let's
+# Encrypt when it first starts, and renews them: both domains must already point to this
+# server, and ports 80 and 443 be open. ACME_EMAIL hears about problems with them.
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	# Browsers then use only HTTPS for this domain, for a year. Set only when the app
+	# doesn't set it itself.
+	header ?Strict-Transport-Security "max-age=31536000"
+	reverse_proxy web:8080
+}
+
+{$API_DOMAIN} {
+	header ?Strict-Transport-Security "max-age=31536000"
+
+	# For an uptime checker: the API's readiness, and nothing else of its management port.
+	# 200 {"status":"UP",...}, or 503 when the database can't be reached.
+	handle /health {
+		rewrite * /actuator/health/readiness
+		reverse_proxy api:8081
+	}
+
+	reverse_proxy api:8080
+}

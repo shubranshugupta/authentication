@@ -1,0 +1,224 @@
+# AuthCore on one server: the API, the web app and the notification service, with
+# PostgreSQL, Redis, RabbitMQ, nightly backups, and Caddy for HTTPS in front.
+#
+# Install with ./setup.sh, which writes .env and starts everything (README.md). After that:
+#   docker compose up -d          start, or apply a change to .env
+#   docker compose ps             what runs, and whether it's healthy
+#   docker compose logs -f api    a service's log
+#   ./check.sh                    check the whole install
+#
+# Only Caddy is reachable from outside, on ports 80 and 443. Everything else talks over
+# this project's own Docker network, so RabbitMQ needs no TLS here.
+name: authcore
+
+# Every service's log is kept to 5 files of 10 MB, so logs can't fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in .env}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # the certificates: keep this volume
+      - caddy-config:/config
+    logging: *logging
+
+  api:
+    image: ${AUTHCORE_IMAGE:-authcore}:api-${AUTHCORE_VERSION:-2.0}
+    build: ../../backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    # The JVM takes 75% of this for its heap: without a limit, it would size itself to the
+    # whole server, and so would the notification service.
+    mem_limit: ${API_MEMORY:-1g}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_TYPE: postgresql
+      DB_HOST: postgres
+      DB_DATABASE: ${DB_DATABASE:-auth}
+      DB_USER: ${DB_USER:-auth}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_SSL_ENABLED: "false" # inside this project's network only
+      RABBITMQ_VIRTUAL_HOST: authcore
+      RABBITMQ_USERNAME: authcore-api
+      RABBITMQ_PASSWORD: ${RABBITMQ_API_PASSWORD:?set RABBITMQ_API_PASSWORD in .env}
+      NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY:?set NOTIFICATION_PAYLOAD_KEY in .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?set TOTP_ENCRYPTION_KEY in .env}
+      JWT_SIGNING_KEYS: ${JWT_SIGNING_KEYS:-/run/secrets/signing-key.pem}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-authcore}
+      PUBLIC_URL: https://${API_DOMAIN}
+      FRONTEND_URL: https://${APP_DOMAIN}
+      CORS_ALLOWED_ORIGINS: https://${APP_DOMAIN}
+      FORWARD_HEADERS_STRATEGY: native # behind Caddy: the users' own addresses, for rate limits
+      APP_NAME: ${APP_NAME:-AuthCore}
+      AUTH_ADMIN_EMAILS: ${AUTH_ADMIN_EMAILS:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      CAPTCHA_SITE_KEY: ${CAPTCHA_SITE_KEY:-}
+      CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-}
+    volumes:
+      # The access tokens' signing key, from setup.sh. One file, not the folder: the folder
+      # stays readable by its owner only. To rotate the key, see README.md.
+      - ./secrets/signing-key.pem:/run/secrets/signing-key.pem:ro
+    logging: *logging
+
+  notification:
+    image: ${AUTHCORE_IMAGE:-authcore}:notification-${AUTHCORE_VERSION:-2.0}
+    build: ../../notification-service
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    mem_limit: ${NOTIFICATION_MEMORY:-512m}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_SSL_ENABLED: "false"
+      RABBITMQ_VIRTUAL_HOST: authcore
+      RABBITMQ_USERNAME: authcore-notification
+      RABBITMQ_PASSWORD: ${RABBITMQ_NOTIFICATION_PASSWORD:?set RABBITMQ_NOTIFICATION_PASSWORD in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      MAIL_HOST: ${MAIL_HOST:?set MAIL_HOST in .env}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:?set MAIL_USERNAME in .env}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:?set MAIL_PASSWORD in .env}
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in .env}
+      NOTIFICATION_PAYLOAD_KEY: ${NOTIFICATION_PAYLOAD_KEY}
+      APP_NAME: ${APP_NAME:-AuthCore}
+      # Your emails' logo and templates, from the brand folder (README.md).
+      EMAIL_LOGO_PATH: ${EMAIL_LOGO_PATH:-}
+      TEMPLATES_PATH: ${TEMPLATES_PATH:-}
+    volumes:
+      - ./brand:/brand:ro
+    logging: *logging
+
+  web:
+    image: ${AUTHCORE_IMAGE:-authcore}:web-${AUTHCORE_VERSION:-2.0}
+    build: ../../frontend
+    restart: unless-stopped
+    environment:
+      API_URL: https://${API_DOMAIN}
+      APP_NAME: ${APP_NAME:-AuthCore}
+      LOGO_URL: ${LOGO_URL:-}
+      CAPTCHA_ENABLED: ${CAPTCHA_ENABLED:-false}
+    volumes:
+      - ./brand:/usr/share/nginx/html/brand:ro # LOGO_URL=/brand/logo.png
+    logging: *logging
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-auth}
+      POSTGRES_USER: ${DB_USER:-auth}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    logging: *logging
+
+  # Rate-limit counters, and the ids of sent emails, so none is sent twice.
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDISCLI_AUTH: ${REDIS_PASSWORD} # for the health check
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  # The queue between the API and the notification service. Its users (authcore-api and
+  # authcore-notification) are made by setup.sh. Its web UI is on this server only:
+  #   ssh -L 15672:localhost:15672 <server>, then http://localhost:15672 as admin.
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    # RabbitMQ keeps its data under its host name: a fixed one, so it survives a new container.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_ADMIN_PASSWORD:?set RABBITMQ_ADMIN_PASSWORD in .env}
+      RABBITMQ_DEFAULT_VHOST: authcore
+    volumes:
+      - ../rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    logging: *logging
+
+  # A dump of the database every night at BACKUP_TIME (UTC), into ./backups; the newest
+  # BACKUP_KEEP are kept. Take one now: docker compose exec backup backup now
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # The host user who ran setup.sh, so the dumps are theirs to copy elsewhere.
+    user: ${BACKUP_USER:-0:0}
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${DB_DATABASE:-auth}
+      PGUSER: ${DB_USER:-auth}
+      PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+    volumes:
+      - ./backup.sh:/usr/local/bin/backup:ro
+      - ./backups:/backups
+    logging: *logging
+
+volumes:
+  postgres-data:
+  redis-data:
+  rabbitmq-data:
+  caddy-data:
+  caddy-config:

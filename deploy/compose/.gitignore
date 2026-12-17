@@ -1,0 +1,7 @@
+# Made by setup.sh, and an install's own: passwords, keys, dumps of the database, your brand.
+.env
+.env.new
+secrets/
+backups/
+brand/
+compose.override.yml
