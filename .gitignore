@@ -98,13 +98,6 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 
-### Personal notes (not shared in the repository) ###
-IMPROVEMENTS.md
-frontend.md
-PHASE-*.md
-notification*.md
-PRODUCTION*.md
-
 ### Logs and runtime files ###
 *.log
 logs/
