@@ -13,6 +13,10 @@
 #   - secret DOCKERHUB_TOKEN: a Docker Hub access token with Read & Write access
 #     (Docker Hub → Account settings → Personal access tokens).
 #
+# Then it creates the GitHub release: its notes are the version's section of CHANGELOG.md, and
+# docs/openapi.json, the API's description, is attached to it. Add that section before
+# tagging: without it, nothing is published.
+#
 # Tag a commit on main whose CI passed: this workflow builds and publishes, it doesn't test.
 name: Release
 
@@ -28,8 +32,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  notes:
+    name: Check the release notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Find the version's section in CHANGELOG.md
+        run: sh .github/release-notes.sh "$GITHUB_REF_NAME"
+
   publish:
     name: Publish the ${{ matrix.part }} image
+    needs: notes
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -102,3 +116,23 @@ jobs:
           provenance: mode=max
           cache-from: type=gha,scope=release-${{ matrix.part }}
           cache-to: type=gha,mode=max,scope=release-${{ matrix.part }}
+
+  github-release:
+    name: Create the GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create it, with the notes from CHANGELOG.md and docs/openapi.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sh .github/release-notes.sh "$GITHUB_REF_NAME" > release-notes.md
+          prerelease=
+          case "$GITHUB_REF_NAME" in *-*) prerelease=--prerelease ;; esac
+          # shellcheck disable=SC2086 # $prerelease is one flag, or none
+          gh release create "$GITHUB_REF_NAME" docs/openapi.json \
+            --verify-tag --title "$GITHUB_REF_NAME" --notes-file release-notes.md $prerelease
