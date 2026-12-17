@@ -179,7 +179,7 @@ Every setting is an environment variable. In development, the app also reads `en
 | `RABBITMQ_VIRTUAL_HOST` | `/` | `authcore` in production. |
 | **The web app** | | |
 | `FRONTEND_URL` | `http://localhost:3000` (dev) | Where the links in emails point to. **Required** in prod. |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | The browser apps allowed to call the API: exact origins, comma-separated, never `*`. The default is for development, in prod too: **set it** to your web app's origin. |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` (dev) | The browser apps allowed to call the API: exact origins, comma-separated, never `*`, e.g. `https://app.example.com`. **Required** in prod. |
 | `AUTH_COOKIE_SECURE` | `true` | The cookies' `Secure` flag. Browsers accept secure cookies from `http://localhost`, so keep it on. |
 | `AUTH_COOKIE_SAME_SITE` | `Strict` | `None` if the web app runs on a different domain from the API (needs HTTPS). |
 | **Your brand** | | |
@@ -506,7 +506,7 @@ For a leaked key, skip the wait: remove it at once. Everyone whose token it sign
 
 ### Checklist
 
-- **Set every required setting.** Generate new keys for production, back up `TOTP_ENCRYPTION_KEY`, and make the [signing keys](#signing-keys). Choose `PUBLIC_URL` for good: the apps that check tokens are told it. Set `CORS_ALLOWED_ORIGINS` to your web app's origin: its default is the development servers on `localhost`.
+- **Set every required setting.** Generate new keys for production, back up `TOTP_ENCRYPTION_KEY`, and make the [signing keys](#signing-keys). Choose `PUBLIC_URL` for good: the apps that check tokens are told it. Set `CORS_ALLOWED_ORIGINS` to your web app's origin: production refuses to start without it.
 - **Back up the database** (users, sessions, two-factor secrets, the outbox), and test a restore. Without `TOTP_ENCRYPTION_KEY`, a restored database's two-factor secrets can't be read.
 - **Keep the database, Redis and RabbitMQ on a private network.** Set `DB_SSL_MODE=verify-identity` (or at least `required`) when the database is reached over a network: by default the drivers use TLS when the server offers it, without checking its certificate. Redis TLS is `REDIS_SSL_ENABLED`, RabbitMQ's is on by default.
 - **Keep the management port (8081) internal.** It needs no login. Don't route it through your reverse proxy.
