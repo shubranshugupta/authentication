@@ -1,9 +1,12 @@
 package com.authcore.auth.user;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 import jakarta.persistence.Column;
@@ -13,6 +16,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
 import lombok.AllArgsConstructor;
@@ -35,6 +39,15 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", updatable = false, nullable = false)
     private Integer id;
+
+    /**
+     * The id other apps see: the "sub" of access tokens, and the {id} of the admin API. A
+     * random UUID, set when the user is saved the first time. The integer id above stays
+     * inside AuthCore: it would tell how many users there are.
+     */
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "public_id", length = 36, unique = true, updatable = false, nullable = false)
+    private UUID publicId;
 
     @Column(name = "first_name", nullable = false)
     private String firstName;
@@ -82,6 +95,12 @@ public class User {
     /** When an admin locked the account; null if it isn't locked. */
     @Column(name = "locked_at")
     private @Nullable Instant lockedAt;
+
+    @PrePersist
+    void givePublicId() {
+        if (publicId == null)
+            publicId = UUID.randomUUID();
+    }
 
     public boolean isLocked() {
         return lockedAt != null;

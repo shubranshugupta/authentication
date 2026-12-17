@@ -17,6 +17,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -32,8 +33,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @EnableMethodSecurity
 public class SecurityConfig {
-    /** Everything else needs a login. */
-    static final RequestMatcher PUBLIC = PathPatternRequestMatcher.pathPattern("/api/v1/auth/**");
+    /**
+     * Everything else needs a login. /.well-known has the public keys and where to find them
+     * (WellKnownController), for other apps.
+     */
+    static final RequestMatcher PUBLIC = new OrRequestMatcher(
+            PathPatternRequestMatcher.pathPattern("/api/v1/auth/**"),
+            PathPatternRequestMatcher.pathPattern("/.well-known/**"));
 
     /** The API description and Swagger UI (F3); prod turns them off by default. */
     private static final String[] API_DOCS = { "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html" };

@@ -134,12 +134,48 @@ class AuthConfigPropertiesTests {
     }
 
     @Test
-    void accessTokensNeedAnIssuerAndAnAudience() {
+    void accessTokensNeedAnAudience() {
         TokenConfigProperties token = token(base64(32));
-        token.setIssuer("");
-        token.setAudience(" ");
+        for (List<String> none : List.of(List.<String>of(), List.of(" "), List.of("", " "))) {
+            token.setAudience(none);
+            assertThat(messages(VALIDATOR.validate(token))).as(none.toString())
+                    .containsExactly("auth.token.audience (JWT_AUDIENCE) must name at least one audience");
+        }
+    }
 
-        assertThat(VALIDATOR.validate(token)).hasSize(2);
+    @Test
+    void accessTokensCanHaveSeveralAudiences() {
+        TokenConfigProperties token = token(base64(32));
+        token.setAudience(List.of("orders-api", " billing-api ", ""));
+
+        assertThat(token.audiences()).containsExactly("orders-api", "billing-api");
+        assertThat(VALIDATOR.validate(token)).isEmpty();
+    }
+
+    /** Other apps fetch the keys from it, so a wrong one must not go unnoticed. */
+    @Test
+    void thePublicUrlMustBeAUrl() {
+        for (String valid : List.of("http://localhost:8080", "https://auth.example.com", "https://example.com/auth/"))
+            assertThat(publicUrlProblems(valid)).as(valid).isEmpty();
+        for (String invalid : List.of("${PUBLIC_URL}", "", "auth.example.com", "https://", "https://a.b?x=1", "https://a.b/#x",
+                "https://user:secret@a.b"))
+            assertThat(publicUrlProblems(invalid)).as(invalid)
+                    .containsExactly("auth.public-url (PUBLIC_URL) must be a URL like https://auth.example.com");
+    }
+
+    /** Apps compare it exactly: "https://auth.example.com/" would not be the same issuer. */
+    @Test
+    void theIssuerIsThePublicUrlWithoutATrailingSlashUnlessJwtIssuerIsSet() {
+        AuthConfigProperties properties = new AuthConfigProperties();
+        properties.setPublicUrl("https://auth.example.com/");
+        assertThat(properties.issuer()).isEqualTo("https://auth.example.com");
+        assertThat(properties.publicAddress("/.well-known/jwks.json")).isEqualTo("https://auth.example.com/.well-known/jwks.json");
+
+        properties.getToken().setIssuer(" ");
+        assertThat(properties.issuer()).isEqualTo("https://auth.example.com");
+
+        properties.getToken().setIssuer("https://login.example.com/");
+        assertThat(properties.issuer()).isEqualTo("https://login.example.com/");
     }
 
     /** H4: emails link to it, so a missing or wrong one must not go unnoticed. */
@@ -162,6 +198,12 @@ class AuthConfigPropertiesTests {
         }
     }
 
+    private static Set<String> publicUrlProblems(String url) {
+        AuthConfigProperties properties = new AuthConfigProperties();
+        properties.setPublicUrl(url);
+        return messages(VALIDATOR.validateProperty(properties, "publicUrlValid"));
+    }
+
     private static Set<String> frontendUrlProblems(String url) {
         AuthConfigProperties properties = new AuthConfigProperties();
         properties.setFrontendUrl(url);
@@ -172,7 +214,7 @@ class AuthConfigPropertiesTests {
         TokenConfigProperties token = new TokenConfigProperties();
         token.setSecretKey(secretKey);
         token.setIssuer("authcore");
-        token.setAudience("authcore");
+        token.setAudience(List.of("authcore"));
         return token;
     }
 

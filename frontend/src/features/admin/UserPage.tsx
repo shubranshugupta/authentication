@@ -45,7 +45,7 @@ type Action = {
   destructive?: boolean
   /** The backend refuses it on the admin's own account (409 ADMIN_ACTION_REFUSED). */
   notOnSelf?: boolean
-  run: (id: number, password: string) => Promise<AdminUser | unknown>
+  run: (id: string, password: string) => Promise<AdminUser | unknown>
   done: string
 }
 
@@ -108,10 +108,13 @@ const ACTIONS: Record<ActionName, Action> = {
   },
 }
 
+/** A user's public id. Anything else can't be one, so isn't asked for. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export function UserPage() {
   const { id: param } = useParams()
-  const id = Number(param)
-  const valid = Number.isInteger(id) && id > 0
+  const id = param ?? ''
+  const valid = UUID.test(id)
   const listSearch = (useLocation().state as UserPageLocationState)?.listSearch ?? ''
   const user = useQuery({ queryKey: adminUserKey(id), queryFn: () => getUser(id), enabled: valid })
 
@@ -169,7 +172,7 @@ export function UserPage() {
 
 function UserDetails({ user }: { user: AdminUser }) {
   const { user: me } = useAuth()
-  const isMe = me?.email === user.email
+  const isMe = me?.id === user.id
   useDocumentTitle(fullName(user))
   const [open, setOpen] = useState<ActionName | null>(null)
 

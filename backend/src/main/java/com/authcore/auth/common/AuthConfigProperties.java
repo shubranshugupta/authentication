@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.util.StringUtils;
@@ -56,6 +57,38 @@ public class AuthConfigProperties {
         } catch (URISyntaxException e) {
             return false;
         }
+    }
+
+    /**
+     * Where the API is reachable from outside, e.g. https://auth.example.com (PUBLIC_URL). The
+     * issuer of access tokens, unless JWT_ISSUER says otherwise, and the address other apps
+     * find the public keys at. Chosen once: changing it makes every access token invalid, and
+     * every app that checks them must be told.
+     */
+    private String publicUrl;
+
+    @AssertTrue(message = "auth.public-url (PUBLIC_URL) must be a URL like https://auth.example.com")
+    public boolean isPublicUrlValid() {
+        try {
+            URI url = new URI(String.valueOf(publicUrl));
+            return ("https".equals(url.getScheme()) || "http".equals(url.getScheme())) && url.getHost() != null
+                    && url.getQuery() == null && url.getFragment() == null && url.getUserInfo() == null;
+        } catch (URISyntaxException e) {
+            return false;
+        }
+    }
+
+    /** An address of the API, e.g. "/.well-known/jwks.json". */
+    public String publicAddress(String path) {
+        return StringUtils.trimTrailingCharacter(publicUrl, '/') + path;
+    }
+
+    /**
+     * The "iss" of every access token: JWT_ISSUER if it's set, otherwise PUBLIC_URL without a
+     * trailing slash. Apps compare it exactly, character by character.
+     */
+    public String issuer() {
+        return StringUtils.hasText(token.getIssuer()) ? token.getIssuer().strip() : publicAddress("");
     }
 
     /** A page of the web app, e.g. "/verify-email". */
@@ -228,13 +261,30 @@ public class AuthConfigProperties {
     public static class TokenConfigProperties {
         private static final int MIN_SECRET_KEY_BYTES = 32;
 
+        /** Signs the login challenges and the Google sign-in state; never an access token. */
         @ToString.Exclude
         private String secretKey;
-        /** The "iss" and "aud" of every access token. Tokens with others are refused. */
-        @NotBlank
-        private String issuer;
-        @NotBlank
-        private String audience;
+        /** JWT_SIGNING_KEYS: PEM files with the RSA keys that sign access tokens (SigningKeys). */
+        private List<String> signingKeys = new ArrayList<>();
+        /** The dev profile's signing key, used when JWT_SIGNING_KEYS is empty. */
+        private @Nullable String devKeyFile;
+        /** JWT_ISSUER: the "iss" of every access token, if not PUBLIC_URL (see issuer()). */
+        private @Nullable String issuer;
+        /**
+         * JWT_AUDIENCE: the "aud" of every access token, one or more names separated by
+         * commas, e.g. the APIs the tokens are for. AuthCore refuses tokens without all of them.
+         */
+        private List<String> audience = new ArrayList<>();
+
+        /** The audiences, without blanks around them. */
+        public List<String> audiences() {
+            return audience.stream().map(String::strip).filter(name -> !name.isEmpty()).toList();
+        }
+
+        @AssertTrue(message = "auth.token.audience (JWT_AUDIENCE) must name at least one audience")
+        public boolean isAudienceGiven() {
+            return audience != null && !audiences().isEmpty();
+        }
 
         // A check on a boolean, not on the field: the startup error prints the rejected
         // value, and that must not be the key.

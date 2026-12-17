@@ -128,6 +128,12 @@ auth:
     # of their own: give all three the same.
     app-name: ${APP_NAME:AuthCore}
 
+    # Where this API is reachable from outside, e.g. https://auth.example.com: the issuer of
+    # access tokens, and where other apps find the keys to check them with
+    # (PUBLIC_URL/.well-known/jwks.json). Choose it once: changing it invalidates every
+    # access token, and every app that checks them must be told. Required in prod.
+    public-url: ${PUBLIC_URL}
+
     # Where the web app runs. Verification emails link to its /verify-email?token=... page,
     # which must POST the token to /api/v1/auth/email-verification/confirm.
     frontend-url: ${FRONTEND_URL}
@@ -136,11 +142,18 @@ auth:
     # users at startup). They can make other users admins. Empty by default.
     admin-emails: ${AUTH_ADMIN_EMAILS:}
     token:
+        # Signs only what AuthCore reads back itself: the two-factor login step and the
+        # Google sign-in. Never an access token.
         secret-key: ${JWT_SECRET_KEY}
+        # The RSA keys that sign access tokens (RS256): PEM files, separated by commas.
+        # The first signs; the others are still accepted, while a key is being replaced
+        # (README.md). Required in prod; the dev profile makes a key of its own.
+        signing-keys: ${JWT_SIGNING_KEYS:}
         # Every access token names its issuer and audience, and is refused if they differ.
-        # Give each environment its own, so that their tokens can't be mixed up. The issuer
-        # is APP_NAME unless JWT_ISSUER is set, and "authcore" if neither is.
-        issuer: ${JWT_ISSUER:${APP_NAME:authcore}}
+        # The issuer is PUBLIC_URL (auth.public-url, above) unless JWT_ISSUER is set: other
+        # apps check it, and find the public keys under it. The audience names who the
+        # tokens are for; give each environment its own, so their tokens can't be mixed up.
+        issuer: ${JWT_ISSUER:}
         audience: ${JWT_AUDIENCE:authcore}
 
     # How long everything AuthCore hands out keeps working. Write 30s, 15m, 24h or 7d.

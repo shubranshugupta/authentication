@@ -79,11 +79,11 @@ cp env.properties.example env.properties
 Fill in the two required keys. `openssl` comes with Git Bash on Windows.
 
 ```bash
-openssl rand -base64 48   # → JWT_SECRET_KEY: signs the access tokens
+openssl rand -base64 48   # → JWT_SECRET_KEY: signs the steps of a login that the app reads back itself
 openssl rand -base64 32   # → TOTP_ENCRYPTION_KEY: encrypts two-factor secrets. Keep it safe.
 ```
 
-Everything else already has development defaults.
+Everything else already has development defaults. The access tokens are signed with an RSA key, which the app makes at its first start, in `backend/dev-signing-key.pem` (git-ignored); production needs [keys of its own](#signing-keys).
 
 **3. Start MySQL, Redis, Mailpit, RabbitMQ and the notification service**
 
@@ -165,9 +165,13 @@ Every setting is an environment variable. In development, the app also reads `en
 | `REDIS_PASSWORD` | none | **Required** in prod. |
 | `REDIS_SSL_ENABLED` | `false` | TLS to Redis, in prod. |
 | **Keys** | | |
-| `JWT_SECRET_KEY` | none | **Required.** Signs the access tokens: base64, at least 32 bytes. |
+| `JWT_SIGNING_KEYS` | a key the app makes, in dev | The RSA keys that sign the access tokens: paths of PEM files, separated by commas. The first one signs. **Required** in prod. See [Signing keys](#signing-keys). |
+| `JWT_SECRET_KEY` | none | **Required.** Signs what the app reads back itself: the step between the password and the two-factor code, and the Google sign-in. Never an access token. Base64, at least 32 bytes. |
 | `TOTP_ENCRYPTION_KEY` | none | **Required.** Encrypts the two-factor secrets: base64, exactly 32 bytes. If it changes or is lost, everyone's two-factor codes stop working. |
-| `JWT_ISSUER`, `JWT_AUDIENCE` | `APP_NAME`, `authcore` | The tokens' `iss` and `aud` claims. Tokens with other values are refused, so changing either logs everyone out. |
+| **Tokens** | | |
+| `PUBLIC_URL` | `http://localhost:8080` (dev) | Where this API is reachable from outside, e.g. `https://auth.example.com`. The access tokens' issuer (`iss`), and where other apps find the keys to check them: `PUBLIC_URL/.well-known/jwks.json`. **Required** in prod. Choose it once: changing it makes every access token invalid, and every app that checks them must be told. |
+| `JWT_AUDIENCE` | `authcore` | The tokens' `aud`: one or more names, separated by commas. Every token names all of them; tokens without all of them are refused. Give each environment its own. |
+| `JWT_ISSUER` | `PUBLIC_URL` | Another `iss`, only if it mustn't be `PUBLIC_URL`. Libraries that find the keys from the issuer then don't work. |
 | **Email** | | |
 | `NOTIFICATION_PAYLOAD_KEY` | a built-in key in dev; none in prod | Encrypts the codes and links in each email message. Base64, exactly 32 bytes, the same as the [notification service](../notification-service/)'s. **Required** in prod. |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT` | `localhost`, `5672` (dev); in prod `5671` with TLS | The broker the emails go through. `RABBITMQ_HOST` is **required** in prod. |
@@ -224,13 +228,13 @@ This section is for client developers: the rules your web or mobile app has to f
 ### Tokens and sessions
 
 - Every login opens a **session**. It ends after 7 days without use, 30 days after the login, or when the user logs out of it (the default [lifetimes](#configuration)).
-- The **access token** lasts 15 minutes. Send it as `Authorization: Bearer <token>`. Its claims are:
-  - `sub`, the user's id;
-  - `sid`, the session;
-  - `ver`, the user's token version;
-  - `iss` and `aud`.
+- The **access token** lasts 15 minutes. Send it as `Authorization: Bearer <token>`. It's a JWT signed with RS256, and its claims are:
+  - `sub`, the user's public id (a UUID), and `email`, `email_verified`, `name` and `roles`;
+  - `iss` (`PUBLIC_URL`), `aud` (`JWT_AUDIENCE`), `iat`, `exp` and `jti`;
+  - `sid`, the session, and `ver`, the user's token version, for this app's own checks.
 
   Every request checks that the session still exists, so a logout works immediately.
+- **Your other APIs can accept the same tokens,** and check them with the public keys at `PUBLIC_URL/.well-known/jwks.json`, without calling this app: see [Checking AuthCore tokens in your API](../docs/checking-tokens.md).
 - The **refresh token** is an HttpOnly cookie on path `/api/v1/auth`. `POST /api/v1/auth/refresh` returns a new access token and replaces the cookie. Call it with `credentials: "include"` from a browser.
 - A refresh token works **once**. If a used one shows up again, someone has a copy, so all of the user's sessions end. Two browser tabs refreshing at the same moment are fine: for 10 seconds, the replaced token still returns an access token, but no new cookie.
 - **What ends sessions:**
@@ -383,7 +387,7 @@ Needs `Authorization: Bearer <access token>`.
 
 | Endpoint | Body | What it does |
 |---|---|---|
-| `GET /api/v1/users/me` | | The profile: `email`, `firstName`, `lastName`, `role` (`USER` or `ADMIN`), and `hasPassword` (false for an account made by signing in with Google, until "forgot password" sets one) |
+| `GET /api/v1/users/me` | | The profile: `id` (the public id, the token's `sub`), `email`, `firstName`, `lastName`, `role` (`USER` or `ADMIN`), and `hasPassword` (false for an account made by signing in with Google, until "forgot password" sets one) |
 | `PATCH /api/v1/users/me` | `firstName`, `lastName` (both optional) | Changes what's given. An empty `lastName` removes it. |
 | `PUT /api/v1/users/me/password` | `currentPassword`, `newPassword` | Changes the password, logs out every other device, returns a new `accessToken` |
 | `POST /api/v1/users/me/email` | `currentPassword`, `newEmail` | Emails a code to the new address |
@@ -399,9 +403,20 @@ Needs `Authorization: Bearer <access token>`.
 | `POST /api/v1/users/me/deletion` | | Emails a deletion code |
 | `POST /api/v1/users/me/deletion/confirm` | `otp`, `password` | Deletes the account |
 
+### Public keys
+
+For other apps that check the access tokens themselves ([how](../docs/checking-tokens.md)). No access token needed; both are cached for 5 minutes.
+
+| Endpoint | What it returns |
+|---|---|
+| `GET /.well-known/jwks.json` | The public keys that check access tokens (a JWK Set), the signing one first |
+| `GET /.well-known/openid-configuration` | The `issuer`, the key set's address (`jwks_uri`), and the tokens' claims |
+
 ### Admin endpoints
 
 Need the access token of a user with the `ADMIN` role: without a token the answer is `401`, and for anyone else `403`. The actions that change something also need the admin's own password, so a stolen access token isn't enough for them.
+
+`{id}` is the user's public id, a UUID: the `id` in the answers, and the `sub` of their tokens. Anything else is `400 INVALID_PARAMETER`.
 
 | Endpoint | Body | What it does |
 |---|---|---|
@@ -465,9 +480,33 @@ docker compose --env-file env.properties --profile app up -d --build
 
 The web app's image is described in the [frontend README](../frontend/README.md#docker-image).
 
+### Signing keys
+
+The access tokens are signed with RSA keys (RS256), from the PEM files named in `JWT_SIGNING_KEYS`. Other apps check the tokens with the public halves, which the app publishes at `/.well-known/jwks.json`.
+
+**Make a key** with `openssl`, and mount it read-only into the container (as a Docker or Kubernetes secret, for example):
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out signing-key-2027-01.pem
+```
+
+```bash
+JWT_SIGNING_KEYS=/run/secrets/signing-key-2027-01.pem
+```
+
+The file must hold an unencrypted PKCS#8 key (`-----BEGIN PRIVATE KEY-----`), as `openssl genpkey` writes it, of at least 2048 bits. Anything else stops the startup, naming the file and what's wrong with it. Each key's id (`kid`) is its thumbprint, so there's nothing else to set. Every server of the app needs the same files.
+
+**To replace a key,** for example once a year, or at once if it leaked:
+
+1. Make a new one, and put it **first**, keeping the old one after it: `JWT_SIGNING_KEYS=/run/secrets/new.pem,/run/secrets/old.pem`. Restart. New tokens are signed with the new key; tokens signed with the old one keep working.
+2. Wait until the old tokens have expired: `auth.lifetimes.access-token`, 15 minutes by default. Apps that check tokens fetch the new key by themselves when they first see it.
+3. Remove the old key from the list, and restart.
+
+For a leaked key, skip the wait: remove it at once. Everyone whose token it signed has to refresh it, which the web app does by itself.
+
 ### Checklist
 
-- **Set every required setting.** Generate new keys for production, and back up `TOTP_ENCRYPTION_KEY`. Set `CORS_ALLOWED_ORIGINS` to your web app's origin: its default is the development servers on `localhost`.
+- **Set every required setting.** Generate new keys for production, back up `TOTP_ENCRYPTION_KEY`, and make the [signing keys](#signing-keys). Choose `PUBLIC_URL` for good: the apps that check tokens are told it. Set `CORS_ALLOWED_ORIGINS` to your web app's origin: its default is the development servers on `localhost`.
 - **Back up the database** (users, sessions, two-factor secrets, the outbox), and test a restore. Without `TOTP_ENCRYPTION_KEY`, a restored database's two-factor secrets can't be read.
 - **Keep the database, Redis and RabbitMQ on a private network.** Set `DB_SSL_MODE=verify-identity` (or at least `required`) when the database is reached over a network: by default the drivers use TLS when the server offers it, without checking its certificate. Redis TLS is `REDIS_SSL_ENABLED`, RabbitMQ's is on by default.
 - **Keep the management port (8081) internal.** It needs no login. Don't route it through your reverse proxy.

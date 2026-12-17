@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,11 +15,11 @@ import com.authcore.auth.user.User;
 
 // Refresh tokens are deleted with their session by the database (on delete cascade).
 public interface UserSessionRepository extends JpaRepository<UserSession, Long> {
-    /** The user of a session that hasn't ended. */
+    /** The user of a session that hasn't ended, by the user's public id (an access token's "sub"). */
     @Query("""
             select u from UserSession s join User u on u.id = s.userId
-            where s.id = :sessionId and u.id = :userId and s.expiresAt > :now""")
-    Optional<User> findUserOfActiveSession(Long sessionId, Integer userId, Instant now);
+            where s.id = :sessionId and u.publicId = :publicId and s.expiresAt > :now""")
+    Optional<User> findUserOfActiveSession(Long sessionId, UUID publicId, Instant now);
 
     List<UserSession> findByUserIdAndExpiresAtAfterOrderByLastUsedAtDescIdDesc(Integer userId, Instant now);
 

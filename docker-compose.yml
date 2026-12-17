@@ -106,6 +106,12 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-auth}
       REDIS_HOST: redis
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in env.properties}
+      # The access tokens' signing key, made at the first start. In /tmp, which the image's
+      # user can write: it's kept while the container is, and made again when it's created
+      # again, which only makes the access tokens of that moment refresh.
+      JWT_DEV_KEY_FILE: /tmp/dev-signing-key.pem
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-authcore}
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?set TOTP_ENCRYPTION_KEY in env.properties}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}

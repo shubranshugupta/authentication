@@ -17,8 +17,9 @@ import com.authcore.auth.support.IntegrationTest;
 
 /**
  * APP_NAME: a company's name in place of "AuthCore", in the email subjects, in authenticator
- * apps, in the access tokens' issuer and in the API docs. The defaults are checked where each
- * thing is tested (SecurityEmailTests, TwoFactorTests, AccessTokenTests, ApiDocsTests).
+ * apps and in the API docs. The defaults are checked where each thing is tested
+ * (SecurityEmailTests, TwoFactorTests, ApiDocsTests). Not in the access tokens: their issuer
+ * is PUBLIC_URL, which other apps fetch the keys from.
  */
 @TestPropertySource(properties = "APP_NAME=Acme")
 class AppNameTests extends IntegrationTest {
@@ -63,10 +64,10 @@ class AppNameTests extends IntegrationTest {
     }
 
     @Test
-    void accessTokensNameTheAppAsTheirIssuer() throws Exception {
+    void accessTokensStillNamePublicUrlAsTheirIssuer() throws Exception {
         String email = uniqueEmail();
 
-        assertThat(claims(registerVerifiedUserAndLogin(email)).getIssuer()).isEqualTo("Acme");
+        assertThat(claims(registerVerifiedUserAndLogin(email)).getIssuer()).isEqualTo("https://auth.authcore.test");
     }
 
     @Test

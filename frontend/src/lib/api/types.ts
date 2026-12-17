@@ -6,7 +6,15 @@ export type Role = 'USER' | 'ADMIN'
 /** Login, refresh, the 2FA step and the Google exchange. */
 export type AuthResponse = { accessToken?: string; secondFactorRequired?: boolean; challenge?: string }
 
-export type Me = { email: string; firstName: string; lastName: string | null; role: Role; hasPassword: boolean }
+/** GET /api/v1/users/me. `id` is the public id (a UUID), the `sub` of the access token. */
+export type Me = {
+  id: string
+  email: string
+  firstName: string
+  lastName: string | null
+  role: Role
+  hasPassword: boolean
+}
 
 /** GET /api/v1/auth/settings: what the app needs to know before anyone logs in. */
 export type PublicSettings = {
@@ -44,7 +52,8 @@ export type RecoveryCodes = { recoveryCodes: string[] }
 export type Message = { msg: string }
 
 export type AdminUser = {
-  id: number
+  /** The public id (a UUID): the `sub` of their access tokens, and the {id} of the admin API. */
+  id: string
   email: string
   firstName: string
   lastName: string | null

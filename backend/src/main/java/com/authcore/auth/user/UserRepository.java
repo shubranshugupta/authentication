@@ -3,6 +3,7 @@ package com.authcore.auth.user;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -12,6 +13,13 @@ import jakarta.persistence.LockModeType;
 
 public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByEmail(String email);
+
+    Optional<User> findByPublicId(UUID publicId);
+
+    /** Like {@link #findAndLockById}, by the id other apps see. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.publicId = :publicId")
+    Optional<User> findAndLockByPublicId(UUID publicId);
 
     /** Other transactions that lock or change this user wait until this one ends. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

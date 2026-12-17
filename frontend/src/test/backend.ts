@@ -10,7 +10,11 @@ export const API = 'http://api.test'
 /** The one token the fake CAPTCHA check accepts. */
 export const CAPTCHA_TOKEN = 'captcha-passed'
 
-type FakeUser = Me & { id: number; password: string; verified: boolean; locked: boolean; twoFactor: boolean }
+/** `seq` is the order users were added in, like the backend's internal id; `id` is the public one. */
+type FakeUser = Me & { seq: number; password: string; verified: boolean; locked: boolean; twoFactor: boolean }
+
+/** The public id of the user added as number `seq`: a UUID, as the backend's are. */
+export const publicId = (seq: number) => `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`
 
 export const db = {
   users: new Map<string, FakeUser>(),
@@ -65,8 +69,11 @@ export function resetDb() {
 }
 
 export function addUser(overrides: Partial<FakeUser> = {}): FakeUser {
+  const next = ++userIds
+  const seq = overrides.seq ?? next
   const user: FakeUser = {
-    id: ++userIds,
+    seq,
+    id: publicId(seq),
     email: 'jane@example.com',
     firstName: 'Jane',
     lastName: 'Doe',
@@ -286,8 +293,8 @@ export const handlers = [
   http.get(`${API}/api/v1/users/me`, ({ request }) => {
     const auth = authUser(request)
     if (!auth) return unauthorized()
-    const { email, firstName, lastName, role, hasPassword } = auth.user
-    return HttpResponse.json({ email, firstName, lastName, role, hasPassword })
+    const { id, email, firstName, lastName, role, hasPassword } = auth.user
+    return HttpResponse.json({ id, email, firstName, lastName, role, hasPassword })
   }),
 
   http.patch(`${API}/api/v1/users/me`, async ({ request }) => {
@@ -449,11 +456,11 @@ const toAdminUser = (u: FakeUser): AdminUser => ({
   emailVerified: u.verified,
   locked: u.locked,
   twoFactorEnabled: u.twoFactor,
-  createdAt: new Date(Date.UTC(2026, 0, u.id)).toISOString(),
-  updatedAt: new Date(Date.UTC(2026, 5, u.id)).toISOString(),
+  createdAt: new Date(Date.UTC(2026, 0, u.seq)).toISOString(),
+  updatedAt: new Date(Date.UTC(2026, 5, u.seq)).toISOString(),
 })
 
-const userById = (id: unknown) => [...db.users.values()].find((u) => u.id === Number(id))
+const userById = (id: unknown) => [...db.users.values()].find((u) => u.id === id)
 
 /** An admin action: the admin's password, then the user, then the change. */
 function adminAction(
@@ -482,7 +489,7 @@ handlers.push(
     const url = new URL(request.url)
     const page = Number(url.searchParams.get('page') ?? 0)
     const size = Number(url.searchParams.get('size') ?? 20)
-    const all = [...db.users.values()].sort((a, b) => a.id - b.id)
+    const all = [...db.users.values()].sort((a, b) => a.seq - b.seq)
     return HttpResponse.json({
       users: all.slice(page * size, page * size + size).map(toAdminUser),
       page,

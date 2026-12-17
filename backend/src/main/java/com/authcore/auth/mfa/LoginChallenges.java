@@ -49,7 +49,7 @@ public class LoginChallenges {
         this.validFor = properties.getLifetimes().getTwoFactorLogin();
         byte[] secret = Decoders.BASE64.decode(properties.getToken().getSecretKey());
         this.key = Keys.hmacShaKeyFor(hmac(secret, "login-challenges"));
-        this.issuer = properties.getToken().getIssuer();
+        this.issuer = properties.issuer();
         this.parser = Jwts.parser().verifyWith(key).requireIssuer(issuer).requireAudience(AUDIENCE).build();
     }
 

@@ -17,7 +17,8 @@ updates:
           - "org.springdoc:*"
 
   - package-ecosystem: npm
-    directory: /frontend
+    # The web app, and the sample API that checks AuthCore's tokens (jose).
+    directories: [/frontend, /examples/node-api]
     schedule:
       interval: weekly
     groups:

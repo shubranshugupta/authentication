@@ -70,6 +70,7 @@ The people in the screenshots are made up.
 ### Logins and sessions
 
 - Access tokens (JWT) last 15 minutes and stop working at once after a logout, a password change or an admin lock.
+- Your own APIs can accept the same tokens. They're signed with RS256, and say who the user is and their role. Other services check them with the public keys AuthCore publishes, in any language, without a shared secret: see [Checking AuthCore tokens in your API](docs/checking-tokens.md).
 - Refresh tokens live in an HttpOnly cookie and work once each. If a used one shows up again, someone has a copy, so all of the account's sessions end.
 - One session per device. Users see where they're logged in and can log out of any device, or all of them.
 - The web app keeps the access token in memory only, never in storage. A reload keeps you logged in, and logging out in one tab logs out every tab.
@@ -214,7 +215,7 @@ docker compose -f docker-compose.yml -f docker-compose.postgres.yml --env-file b
 
 | Image | Build | Serves | Main settings |
 |---|---|---|---|
-| API | `docker build -t authcore backend` | Port 8080, health and metrics on 8081 | Database, Redis, RabbitMQ, the two keys and `NOTIFICATION_PAYLOAD_KEY`; `APP_NAME` and the CAPTCHA keys: see the [backend README](backend/README.md#configuration) |
+| API | `docker build -t authcore backend` | Port 8080, health and metrics on 8081 | Database, Redis, RabbitMQ, the two keys, the signing keys, `PUBLIC_URL` and `NOTIFICATION_PAYLOAD_KEY`; `APP_NAME` and the CAPTCHA keys: see the [backend README](backend/README.md#configuration) |
 | Notification service | `docker build -t authcore-notification notification-service` | No API: health and metrics on 8082 | RabbitMQ, Redis, the mail server and `NOTIFICATION_PAYLOAD_KEY`; `APP_NAME`, the logo and templates: see its [README](notification-service/README.md#settings) |
 | Web app | `docker build -t authcore-web frontend` | Port 8080, with nginx | `API_URL`, the API's public address; `APP_NAME`, `LOGO_URL` and `CAPTCHA_ENABLED`: see the [frontend README](frontend/README.md#docker-image) |
 
@@ -260,6 +261,7 @@ The first release creates the `authcore` repository on Docker Hub if it doesn't 
 | Notification service tests, against real RabbitMQ and Redis | `notification-service/` | `./mvnw verify` |
 | Web app unit tests, against a fake backend | `frontend/` | `npm test -- --run` |
 | End-to-end tests: the web app in Chromium against the real backend, with emails sent through the notification service | `frontend/` | `npm run e2e` |
+| The sample API: another service accepting AuthCore's tokens, and refusing tampered, forged and expired ones | `examples/node-api/` | `npm test`, against a running backend and Mailpit |
 | The alert rules, with `promtool` | `deploy/prometheus/` | `promtool test rules alerts_test.yml` |
 
 Both Java services test against the sample messages in `contracts/email/`, so a change to the message on one side fails the other's tests too. CI runs all of the above on every pull request and every push to `main` (the backend and end-to-end tests once on each database, and the end-to-end tests a third time branded, with a logo, a replaced email template and the CAPTCHA on, against the web app's Docker image), and builds the three Docker images. The end-to-end tests need the backend and its Docker services running: see the [frontend README](frontend/README.md#end-to-end-tests).
@@ -281,15 +283,17 @@ authentication/
 ├── notification-service/    Sends the emails, from a RabbitMQ queue, with their templates (RUNBOOK.md: when its alerts fire)
 ├── contracts/email/         Sample email messages both services are tested against
 ├── deploy/                  RabbitMQ setup (users, plugins), Prometheus alert rules and their tests
+├── examples/node-api/       A small API of your own that accepts AuthCore's tokens, run against AuthCore in CI
 ├── docker-compose.yml       MySQL, Redis, Mailpit, RabbitMQ and the notification service; with --profile app, the API and web app too
 ├── docker-compose.postgres.yml  On top of it: PostgreSQL instead of MySQL
-├── docs/images/             The screenshots in this README
+├── docs/                    Checking AuthCore's tokens in your API; the screenshots in this README
 └── .github/                 CI, releases to Docker Hub, CodeQL and Dependabot
 ```
 
 ## Documentation
 
-- **[Backend README](backend/README.md)**: configuration, how emails leave through the outbox, how each feature works, the full API reference, running in production with Docker, health checks and metrics.
+- **[Backend README](backend/README.md)**: configuration, how emails leave through the outbox, how each feature works, the full API reference, running in production with Docker, signing keys, health checks and metrics.
+- **[Checking AuthCore tokens in your API](docs/checking-tokens.md)**: for the developers of your other services. What a token says, what to check, and examples for Spring Boot, Node, Python, Go and .NET.
 - **[Frontend README](frontend/README.md)**: the pages, scripts, unit and end-to-end tests, accessibility, and the Docker image.
 - **[Notification service README](notification-service/README.md)**: the message format, retries and dead letters, sending real email, settings and tests.
 - **[Notification service runbook](notification-service/RUNBOOK.md)**: what to do when an email alert fires, and how to change `NOTIFICATION_PAYLOAD_KEY`.

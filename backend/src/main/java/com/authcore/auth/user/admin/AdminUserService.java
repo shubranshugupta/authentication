@@ -2,6 +2,7 @@ package com.authcore.auth.user.admin;
 
 import java.time.Instant;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import org.springframework.data.domain.Page;
@@ -61,78 +62,83 @@ public class AdminUserService {
                 users.getTotalPages());
     }
 
-    public AdminUserResponse getUser(int id) {
-        return userRepository.findById(id)
-                .map(user -> AdminUserResponse.from(user, twoFactor.isEnabled(id)))
+    public AdminUserResponse getUser(UUID id) {
+        return userRepository.findByPublicId(id)
+                .map(this::response)
                 .orElseThrow(() -> new UserNotFoundException(id));
     }
 
     /** Logs the user out everywhere, and keeps them out until they are unlocked. */
-    public AdminUserResponse lock(PasswordConfirmation admin, Integer id) {
+    public AdminUserResponse lock(PasswordConfirmation admin, UUID id) {
         reauthentication.check(admin);
-        refuseSelf(admin.userId(), id);
-        AdminUserResponse user = change(id, found -> {
+        User user = change(id, found -> {
+            refuseSelf(admin, found);
             if (!found.isLocked())
                 found.setLockedAt(Instant.now());
             sessions.endAll(found);
         });
-        audit.record(AuditEvent.USER_LOCKED, id, "by", admin.userId());
-        return user;
+        audit.record(AuditEvent.USER_LOCKED, user.getId(), "by", admin.userId());
+        return response(user);
     }
 
-    public AdminUserResponse unlock(PasswordConfirmation admin, Integer id) {
+    public AdminUserResponse unlock(PasswordConfirmation admin, UUID id) {
         reauthentication.check(admin);
-        AdminUserResponse user = change(id, found -> found.setLockedAt(null));
-        audit.record(AuditEvent.USER_UNLOCKED, id, "by", admin.userId());
-        return user;
+        User user = change(id, found -> found.setLockedAt(null));
+        audit.record(AuditEvent.USER_UNLOCKED, user.getId(), "by", admin.userId());
+        return response(user);
     }
 
-    public void endSessions(PasswordConfirmation admin, Integer id) {
+    public void endSessions(PasswordConfirmation admin, UUID id) {
         reauthentication.check(admin);
-        change(id, sessions::endAll);
-        audit.record(AuditEvent.USER_LOGGED_OUT, id, "by", admin.userId());
+        User user = change(id, sessions::endAll);
+        audit.record(AuditEvent.USER_LOGGED_OUT, user.getId(), "by", admin.userId());
     }
 
     /** Takes effect with the user's next request: roles are never read from tokens. */
-    public AdminUserResponse changeRole(PasswordConfirmation admin, Integer id, Role role) {
+    public AdminUserResponse changeRole(PasswordConfirmation admin, UUID id, Role role) {
         reauthentication.check(admin);
-        refuseSelf(admin.userId(), id);
-        AdminUserResponse user = change(id, found -> {
+        User user = change(id, found -> {
+            refuseSelf(admin, found);
             if (role != Role.ADMIN && properties.isAdminEmail(found.getEmail()))
                 throw new AdminActionRefusedException(
                         "This email is listed in AUTH_ADMIN_EMAILS, so the next start would make the user an admin again. Remove it there first.");
             found.setRole(role);
         });
-        audit.record(AuditEvent.ROLE_CHANGED, id, "role", role, "by", admin.userId());
-        return user;
+        audit.record(AuditEvent.ROLE_CHANGED, user.getId(), "role", role, "by", admin.userId());
+        return response(user);
     }
 
     /**
      * For a user who lost both their phone and their recovery codes. They log in with the
      * password alone again, and can turn it on again with a new phone. Emails the user.
      */
-    public AdminUserResponse disableTwoFactor(PasswordConfirmation admin, Integer id, ClientInfo client) {
+    public AdminUserResponse disableTwoFactor(PasswordConfirmation admin, UUID id, ClientInfo client) {
         reauthentication.check(admin);
-        refuseSelf(admin.userId(), id);
-        AdminUserResponse user = change(id, found -> {
+        User user = change(id, found -> {
+            refuseSelf(admin, found);
             if (!twoFactor.remove(found.getId()))
                 throw new AdminActionRefusedException("Two-factor authentication is off for this user already.");
         });
-        audit.record(AuditEvent.TWO_FACTOR_DISABLED, id, "by", admin.userId());
-        notifier.send(id, SecurityAlert.TWO_FACTOR_DISABLED_BY_ADMIN, client);
-        return user;
+        audit.record(AuditEvent.TWO_FACTOR_DISABLED, user.getId(), "by", admin.userId());
+        notifier.send(user.getId(), SecurityAlert.TWO_FACTOR_DISABLED_BY_ADMIN, client);
+        return response(user);
     }
 
-    private AdminUserResponse change(Integer id, Consumer<User> change) {
+    /** Throwing in {@code change} rolls it back. */
+    private User change(UUID id, Consumer<User> change) {
         return transaction.run(() -> {
-            User user = userRepository.findAndLockById(id).orElseThrow(() -> new UserNotFoundException(id));
+            User user = userRepository.findAndLockByPublicId(id).orElseThrow(() -> new UserNotFoundException(id));
             change.accept(user);
-            return AdminUserResponse.from(userRepository.save(user), twoFactor.isEnabled(id));
+            return userRepository.save(user);
         });
     }
 
-    private static void refuseSelf(Integer adminId, Integer id) {
-        if (adminId.equals(id))
+    private AdminUserResponse response(User user) {
+        return AdminUserResponse.from(user, twoFactor.isEnabled(user.getId()));
+    }
+
+    private static void refuseSelf(PasswordConfirmation admin, User user) {
+        if (admin.userId().equals(user.getId()))
             throw new AdminActionRefusedException("Admins can't do this to themselves.");
     }
 }

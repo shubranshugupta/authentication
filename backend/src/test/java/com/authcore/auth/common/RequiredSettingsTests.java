@@ -59,7 +59,7 @@ class RequiredSettingsTests {
         assertThat(Binder.get(environment).bind(RequiredSettings.LIST, Bindable.listOf(String.class)).get())
                 .containsExactlyInAnyOrder("DB_HOST", "DB_DATABASE", "DB_USER", "DB_PASSWORD",
                         "REDIS_HOST", "REDIS_PASSWORD", "RABBITMQ_HOST", "RABBITMQ_USERNAME", "RABBITMQ_PASSWORD",
-                        "NOTIFICATION_PAYLOAD_KEY", "JWT_SECRET_KEY", "TOTP_ENCRYPTION_KEY", "FRONTEND_URL");
+                        "NOTIFICATION_PAYLOAD_KEY", "JWT_SECRET_KEY", "JWT_SIGNING_KEYS", "TOTP_ENCRYPTION_KEY", "FRONTEND_URL", "PUBLIC_URL");
     }
 
     /** Registered in spring.factories: it runs before anything connects anywhere. */

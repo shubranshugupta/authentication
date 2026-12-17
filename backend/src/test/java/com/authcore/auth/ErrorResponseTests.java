@@ -13,10 +13,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -26,17 +26,12 @@ import com.authcore.auth.support.IntegrationTest;
 import com.authcore.auth.user.admin.AdminBootstrap;
 
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 
 /** A2/M6: every error is a ProblemDetail with a stable code, wherever it happens. */
 class ErrorResponseTests extends IntegrationTest {
 
     @Autowired
     private AdminBootstrap adminBootstrap;
-
-    @Value("${auth.token.secret-key}")
-    private String jwtSecret;
 
     // ---- input ---------------------------------------------------------------------
 
@@ -96,9 +91,8 @@ class ErrorResponseTests extends IntegrationTest {
 
     @Test
     void expiredTokenWithoutTheLibrarysMessage() throws Exception {
-        String expired = Jwts.builder().subject("jane@example.com")
-                .expiration(Date.from(Instant.now().minusSeconds(60)))
-                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret)), Jwts.SIG.HS256).compact();
+        String expired = signedByServer(Jwts.builder().subject("jane@example.com")
+                .expiration(Date.from(Instant.now().minusSeconds(60)))).compact();
 
         expect(401, "TOKEN_EXPIRED", as(expired, get("/api/v1/users/me")))
                 .andExpect(jsonPath("$.detail").value("The access token has expired."));
@@ -150,7 +144,7 @@ class ErrorResponseTests extends IntegrationTest {
 
     @Test
     void unknownUser() throws Exception {
-        expect(404, "USER_NOT_FOUND", as(admin(), get("/api/v1/admin/users/999999999")));
+        expect(404, "USER_NOT_FOUND", as(admin(), get("/api/v1/admin/users/" + UUID.randomUUID())));
     }
 
     // ---- helpers -------------------------------------------------------------------
