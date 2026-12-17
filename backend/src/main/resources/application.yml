@@ -136,7 +136,13 @@ auth:
     # users at startup). They can make other users admins. Empty by default.
     admin-emails: ${AUTH_ADMIN_EMAILS:}
     token:
+        # Signs only what AuthCore reads back itself: the two-factor login step and the
+        # Google sign-in. Never an access token.
         secret-key: ${JWT_SECRET_KEY}
+        # The RSA keys that sign access tokens (RS256): PEM files, separated by commas.
+        # The first signs; the others are still accepted, while a key is being replaced
+        # (README.md). Required in prod; the dev profile makes a key of its own.
+        signing-keys: ${JWT_SIGNING_KEYS:}
         # Every access token names its issuer and audience, and is refused if they differ.
         # Give each environment its own, so that their tokens can't be mixed up. The issuer
         # is APP_NAME unless JWT_ISSUER is set, and "authcore" if neither is.

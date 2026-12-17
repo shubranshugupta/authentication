@@ -5,8 +5,6 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 
-import javax.crypto.SecretKey;
-
 import org.springframework.stereotype.Service;
 
 import com.authcore.auth.common.AuthConfigProperties;
@@ -16,10 +14,13 @@ import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.ProtectedHeader;
 
-/** Creates and checks the access tokens. */
+/**
+ * Creates and checks the access tokens: JWTs signed with RS256 by the current one of the
+ * {@link SigningKeys}, whose id each token names in its header ("kid"). Other apps check them
+ * with the public keys alone.
+ */
 @Service
 public class JwtService {
     public static final String INVALID_TOKEN = "The access token is invalid.";
@@ -29,17 +30,23 @@ public class JwtService {
 
     private final AuthConfigProperties.TokenConfigProperties settings;
     private final Duration lifetime;
-    private final SecretKey signingKey;
+    private final SigningKeys keys;
     private final JwtParser parser;
 
-    public JwtService(AuthConfigProperties authConfigProperties) {
+    public JwtService(AuthConfigProperties authConfigProperties, SigningKeys keys) {
         this.settings = authConfigProperties.getToken();
         this.lifetime = authConfigProperties.getLifetimes().getAccessToken();
-        this.signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(settings.getSecretKey()));
-        // Issuer and audience: a token that another service (or environment) signed with the
-        // same key isn't accepted here.
+        this.keys = keys;
+        // The key the token names, if it's one of ours. A token without one (such as those
+        // signed with JWT_SECRET_KEY before RS256), or with an unknown one, is refused. An
+        // RSA key only checks RSA signatures: a token "signed" with HS256 and the public key
+        // as the secret is refused too.
+        // Issuer and audience: a token that another environment signed with the same key
+        // isn't accepted here.
         this.parser = Jwts.parser()
-                .verifyWith(signingKey)
+                .keyLocator(header -> keys.find(header instanceof ProtectedHeader signed ? signed.getKeyId() : null)
+                        .map(SigningKeys.SigningKey::publicKey)
+                        .orElseThrow(() -> new InvalidTokenException(INVALID_TOKEN)))
                 .requireIssuer(settings.getIssuer())
                 .requireAudience(settings.getAudience())
                 .build();
@@ -47,7 +54,9 @@ public class JwtService {
 
     public String generateToken(AccessToken token) {
         Instant now = Instant.now();
+        SigningKeys.SigningKey key = keys.current();
         return Jwts.builder()
+                .header().keyId(key.id()).and()
                 .id(UUID.randomUUID().toString())
                 .issuer(settings.getIssuer())
                 .audience().add(settings.getAudience()).and()
@@ -57,7 +66,7 @@ public class JwtService {
                 .claim(SESSION, token.sessionId())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(lifetime)))
-                .signWith(signingKey, Jwts.SIG.HS256)
+                .signWith(key.privateKey(), Jwts.SIG.RS256)
                 .compact();
     }
 

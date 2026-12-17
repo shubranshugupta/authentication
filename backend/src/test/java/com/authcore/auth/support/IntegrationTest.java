@@ -14,8 +14,6 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import javax.crypto.SecretKey;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,15 +30,16 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.authcore.auth.notification.PayloadCipher;
+import com.authcore.auth.security.SigningKeys;
+import com.authcore.auth.security.SigningKeys.SigningKey;
 import com.authcore.auth.token.TokenPurpose;
 import com.authcore.auth.user.User;
 import com.authcore.auth.user.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.http.Cookie;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
@@ -84,8 +83,8 @@ public abstract class IntegrationTest {
     @Autowired
     private JsonMapper json;
 
-    @Value("${auth.token.secret-key}")
-    private String jwtSecret;
+    @Autowired
+    protected SigningKeys signingKeys;
     /** The notification service adds it to every email (APP_NAME); so do the emails here. */
     @Value("${auth.app-name}")
     private String appName;
@@ -223,14 +222,16 @@ public abstract class IntegrationTest {
 
     // ---- tokens --------------------------------------------------------------------
 
-    /** The key this server signs its access tokens with. */
-    protected SecretKey serverKey() {
-        return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
+    /** Signs the token like this server: with its current key, named in the header. */
+    protected JwtBuilder signedByServer(JwtBuilder token) {
+        SigningKey key = signingKeys.current();
+        return token.header().keyId(key.id()).and().signWith(key.privateKey(), Jwts.SIG.RS256);
     }
 
     /** What an access token says. */
     protected Claims claims(String accessToken) {
-        return Jwts.parser().verifyWith(serverKey()).build().parseSignedClaims(accessToken).getPayload();
+        return Jwts.parser().verifyWith(signingKeys.current().publicKey()).build().parseSignedClaims(accessToken)
+                .getPayload();
     }
 
     private static final Pattern LINK_TOKEN = Pattern.compile("token=([A-Za-z0-9_-]{43})");

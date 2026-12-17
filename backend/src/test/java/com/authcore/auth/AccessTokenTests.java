@@ -1,21 +1,28 @@
 package com.authcore.auth;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.security.KeyPair;
+import java.security.PrivateKey;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.Date;
 import java.util.UUID;
 
-import javax.crypto.SecretKey;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
 
 import com.authcore.auth.support.IntegrationTest;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwsHeader;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -24,6 +31,9 @@ import io.jsonwebtoken.security.Keys;
 /** H6: what access tokens contain, and which ones are refused. */
 class AccessTokenTests extends IntegrationTest {
     private static final String NEW_PASSWORD = "N3w-Str0ng-Passw0rd!";
+
+    @Value("${auth.token.secret-key}")
+    private String jwtSecret;
 
     // ---- contents ------------------------------------------------------------------
 
@@ -70,11 +80,63 @@ class AccessTokenTests extends IntegrationTest {
     }
 
     @Test
-    void tokenSignedWithAnotherKey() throws Exception {
-        SecretKey otherKey = Keys.hmacShaKeyFor(
-                Decoders.BASE64.decode("YW5vdGhlci1rZXktdGhhdC10aGUtc2VydmVyLWRvZXMtbm90LWtub3ctYWJvdXQ="));
+    void tokensAreSignedWithRs256AndNameTheirKey() throws Exception {
+        String accessToken = registerVerifiedUserAndLogin(uniqueEmail());
+        JwsHeader header = Jwts.parser().verifyWith(signingKeys.current().publicKey()).build()
+                .parseSignedClaims(accessToken).getHeader();
 
-        assertInvalid(valid(registerVerifiedUserAndLogin(uniqueEmail())).signWith(otherKey, Jwts.SIG.HS256));
+        assertThat(header.getAlgorithm()).isEqualTo("RS256");
+        assertThat(header.getKeyId()).isEqualTo(signingKeys.current().id());
+    }
+
+    /** It names the server's key, but another key signed it. */
+    @Test
+    void tokenSignedWithAnotherKey() throws Exception {
+        KeyPair other = Jwts.SIG.RS256.keyPair().build();
+        String accessToken = registerVerifiedUserAndLogin(uniqueEmail());
+
+        assertInvalid(Jwts.builder().claims(claims(accessToken)).header().keyId(signingKeys.current().id()).and()
+                .signWith(other.getPrivate(), Jwts.SIG.RS256));
+    }
+
+    @Test
+    void tokenWithoutAKeyIdOrWithAnUnknownOne() throws Exception {
+        String accessToken = registerVerifiedUserAndLogin(uniqueEmail());
+        PrivateKey serverKey = signingKeys.current().privateKey();
+
+        assertInvalid(Jwts.builder().claims(claims(accessToken)).signWith(serverKey, Jwts.SIG.RS256));
+        assertInvalid(Jwts.builder().claims(claims(accessToken)).header().keyId("someone-elses").and()
+                .signWith(serverKey, Jwts.SIG.RS256));
+    }
+
+    /** What access tokens were before RS256: signed with JWT_SECRET_KEY. */
+    @Test
+    void tokenSignedWithTheSecretKey() throws Exception {
+        String accessToken = registerVerifiedUserAndLogin(uniqueEmail());
+
+        assertInvalid(Jwts.builder().claims(claims(accessToken)).signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret)),
+                Jwts.SIG.HS256));
+        assertInvalid(Jwts.builder().claims(claims(accessToken)).header().keyId(signingKeys.current().id()).and()
+                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret)), Jwts.SIG.HS256));
+    }
+
+    /**
+     * The public key is public: a token "signed" with HS256 and the public key as the secret
+     * must not pass for one signed with the private key.
+     */
+    @Test
+    void tokenSignedWithThePublicKeyAsASecret() throws Exception {
+        String claims = registerVerifiedUserAndLogin(uniqueEmail()).split("\\.")[1];
+        String header = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(("{\"alg\":\"HS256\",\"kid\":\"" + signingKeys.current().id() + "\"}").getBytes(UTF_8));
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(signingKeys.current().publicKey().getEncoded(), "HmacSHA256"));
+        String signature = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(mac.doFinal((header + "." + claims).getBytes(UTF_8)));
+
+        getProfile(header + "." + claims + "." + signature)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
     }
 
     @Test
@@ -208,7 +270,7 @@ class AccessTokenTests extends IntegrationTest {
 
     /** A copy of this token, to be changed before it's signed. */
     private JwtBuilder valid(String accessToken) {
-        return Jwts.builder().claims(claims(accessToken)).signWith(serverKey(), Jwts.SIG.HS256);
+        return signedByServer(Jwts.builder().claims(claims(accessToken)));
     }
 
     private void assertInvalid(JwtBuilder token) throws Exception {

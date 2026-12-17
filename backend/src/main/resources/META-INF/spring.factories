@@ -4,4 +4,5 @@ com.authcore.auth.common.DatabaseSettings
 
 org.springframework.boot.diagnostics.FailureAnalyzer=\
 com.authcore.auth.common.MissingSettingsFailureAnalyzer,\
-com.authcore.auth.common.InvalidSettingFailureAnalyzer
+com.authcore.auth.common.InvalidSettingFailureAnalyzer,\
+com.authcore.auth.security.InvalidSigningKeyFailureAnalyzer

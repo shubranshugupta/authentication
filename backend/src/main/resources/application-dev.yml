@@ -29,6 +29,10 @@ spring:
 
 auth:
     frontend-url: ${FRONTEND_URL:http://localhost:3000}
+    # Without JWT_SIGNING_KEYS: the key that signs access tokens, made in this file at the
+    # first start (in backend/, git-ignored like every *.pem), so tokens survive a restart.
+    token:
+        dev-key-file: ${JWT_DEV_KEY_FILE:./dev-signing-key.pem}
     # MySQL by default; DB_TYPE=postgresql for PostgreSQL. The ports match docker-compose.yml
     # and docker-compose.postgres.yml, clear of a database already installed on 3306 or 5432.
     database:

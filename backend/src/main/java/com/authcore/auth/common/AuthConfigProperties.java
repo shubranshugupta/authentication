@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.util.StringUtils;
@@ -228,8 +229,13 @@ public class AuthConfigProperties {
     public static class TokenConfigProperties {
         private static final int MIN_SECRET_KEY_BYTES = 32;
 
+        /** Signs the login challenges and the Google sign-in state; never an access token. */
         @ToString.Exclude
         private String secretKey;
+        /** JWT_SIGNING_KEYS: PEM files with the RSA keys that sign access tokens (SigningKeys). */
+        private List<String> signingKeys = new ArrayList<>();
+        /** The dev profile's signing key, used when JWT_SIGNING_KEYS is empty. */
+        private @Nullable String devKeyFile;
         /** The "iss" and "aud" of every access token. Tokens with others are refused. */
         @NotBlank
         private String issuer;
