@@ -51,7 +51,7 @@ public class JwtService {
                 .id(UUID.randomUUID().toString())
                 .issuer(settings.getIssuer())
                 .audience().add(settings.getAudience()).and()
-                // The id, not the email: an email can belong to another account later.
+                // The public id, not the email: an email can belong to another account later.
                 .subject(token.userId().toString())
                 .claim(VERSION, token.tokenVersion())
                 .claim(SESSION, token.sessionId())
@@ -76,10 +76,10 @@ public class JwtService {
             // The parser accepts a token without an expiry; this server never issues one.
             if (claims.getSubject() == null || claims.getExpiration() == null || version == null || session == null)
                 throw new InvalidTokenException(INVALID_TOKEN);
-            return new AccessToken(Integer.valueOf(claims.getSubject()), version, session);
+            return new AccessToken(UUID.fromString(claims.getSubject()), version, session);
         } catch (ExpiredJwtException e) {
             throw new TokenExpireException("The access token has expired.", e);
-        } catch (JwtException | IllegalArgumentException e) { // includes a subject that isn't a number
+        } catch (JwtException | IllegalArgumentException e) { // includes a subject that isn't a UUID
             throw new InvalidTokenException(INVALID_TOKEN, e);
         }
     }

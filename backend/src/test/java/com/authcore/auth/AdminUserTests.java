@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,7 +70,7 @@ class AdminUserTests extends IntegrationTest {
         String accessToken = registerVerifiedUserAndLogin(uniqueEmail());
 
         getAs(accessToken, USERS).andExpect(status().isForbidden());
-        getAs(accessToken, USERS + "/1").andExpect(status().isForbidden());
+        getAs(accessToken, USERS + "/" + UUID.randomUUID()).andExpect(status().isForbidden());
     }
 
     @Test
@@ -122,7 +123,7 @@ class AdminUserTests extends IntegrationTest {
         String admin = createAdminAndLogin();
         String email = uniqueEmail();
         register(email, PASSWORD);
-        int id = user(email).getId();
+        String id = user(email).getPublicId().toString();
 
         getAs(admin, USERS + "/" + id)
                 .andExpect(status().isOk())
@@ -137,7 +138,18 @@ class AdminUserTests extends IntegrationTest {
     void unknownUserIdReturns404() throws Exception {
         String admin = createAdminAndLogin();
 
-        getAs(admin, USERS + "/999999999").andExpect(status().isNotFound());
+        getAs(admin, USERS + "/" + UUID.randomUUID()).andExpect(status().isNotFound());
+    }
+
+    /** The integer id stays inside AuthCore: it isn't an {id} of the admin API. */
+    @Test
+    void theIntegerIdIsNotAUserId() throws Exception {
+        String admin = createAdminAndLogin();
+        String email = uniqueEmail();
+        register(email, PASSWORD);
+
+        getAs(admin, USERS + "/" + user(email).getId()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
     }
 
     // ---- helpers -------------------------------------------------------------------

@@ -13,6 +13,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,8 +62,8 @@ class CleanupTests extends IntegrationTest {
         List<Integer> users = new ArrayList<>();
         for (int i = 0; i < 250; i++) {
             String email = uniqueEmail();
-            jdbc.update("insert into users (first_name, email, password, role, is_enabled, created_at, updated_at, token_version)"
-                    + " values ('x', ?, 'x', 'USER', true, " + now() + ", " + now() + ", 0)", email);
+            jdbc.update("insert into users (public_id, first_name, email, password, role, is_enabled, created_at, updated_at, token_version)"
+                    + " values (?, 'x', ?, 'x', 'USER', true, " + now() + ", " + now() + ", 0)", UUID.randomUUID().toString(), email);
             int id = jdbc.queryForObject("select id from users where email = ?", Integer.class, email);
             jdbc.update("insert into user_sessions (user_id, ip, created_at, last_used_at, expires_at)"
                     + " values (?, '127.0.0.1', " + now() + " - " + interval(9, "day") + ", " + now() + " - " + interval(8, "day")

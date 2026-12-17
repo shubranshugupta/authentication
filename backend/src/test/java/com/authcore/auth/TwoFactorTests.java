@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -299,7 +300,7 @@ class TwoFactorTests extends IntegrationTest {
         adminBootstrap.promote(List.of(adminEmail));
         String email = uniqueEmail();
         enable(registerVerifiedUserAndLogin(email));
-        int userId = user(email).getId();
+        UUID userId = user(email).getPublicId();
 
         mvc.perform(as(admin, get("/api/v1/admin/users/" + userId))).andExpect(jsonPath("$.twoFactorEnabled").value(true));
         adminDisable(admin, userId)
@@ -309,7 +310,7 @@ class TwoFactorTests extends IntegrationTest {
         login(email, PASSWORD).andExpect(jsonPath("$.accessToken").isNotEmpty());
         assertThat(htmlBody(awaitEmail(email, OFF))).contains("An administrator turned two-factor authentication off");
         adminDisable(admin, userId).andExpect(status().isConflict());
-        adminDisable(admin, user(adminEmail).getId()).andExpect(status().isConflict())
+        adminDisable(admin, user(adminEmail).getPublicId()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ADMIN_ACTION_REFUSED"));
     }
 
@@ -318,7 +319,7 @@ class TwoFactorTests extends IntegrationTest {
         String email = uniqueEmail();
         String accessToken = registerVerifiedUserAndLogin(email);
 
-        adminDisable(accessToken, user(email).getId()).andExpect(status().isForbidden());
+        adminDisable(accessToken, user(email).getPublicId()).andExpect(status().isForbidden());
     }
 
     // ---- helpers -------------------------------------------------------------------------
@@ -336,7 +337,7 @@ class TwoFactorTests extends IntegrationTest {
         return postJson("/api/v1/auth/login/2fa", "{\"challenge\": \"%s\", \"code\": \"%s\"}".formatted(challenge, code));
     }
 
-    private ResultActions adminDisable(String admin, int userId) throws Exception {
+    private ResultActions adminDisable(String admin, UUID userId) throws Exception {
         return mvc.perform(as(admin, post("/api/v1/admin/users/" + userId + "/2fa/disable"))
                 .contentType(MediaType.APPLICATION_JSON).content(password().replace("currentPassword", "password")));
     }

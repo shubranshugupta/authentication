@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -27,11 +28,11 @@ class AccessTokenTests extends IntegrationTest {
     // ---- contents ------------------------------------------------------------------
 
     @Test
-    void tokensNameTheUserByIdAndLastFifteenMinutes() throws Exception {
+    void tokensNameTheUserByPublicIdAndLastFifteenMinutes() throws Exception {
         String email = uniqueEmail();
         Claims claims = claims(registerVerifiedUserAndLogin(email));
 
-        assertThat(claims.getSubject()).isEqualTo(user(email).getId().toString());
+        assertThat(claims.getSubject()).isEqualTo(user(email).getPublicId().toString());
         assertThat(claims.getIssuer()).isEqualTo("authcore");
         assertThat(claims.getAudience()).containsExactly("authcore");
         assertThat(claims.get("ver", Integer.class)).isZero();
@@ -39,6 +40,16 @@ class AccessTokenTests extends IntegrationTest {
         assertThat(claims.getId()).isNotEmpty();
         assertThat(Duration.between(claims.getIssuedAt().toInstant(), claims.getExpiration().toInstant()))
                 .isEqualTo(Duration.ofMinutes(15));
+    }
+
+    /** The profile gives the same id as the token's "sub", so an app can match the two. */
+    @Test
+    void theProfileHasThePublicId() throws Exception {
+        String email = uniqueEmail();
+        String accessToken = registerVerifiedUserAndLogin(email);
+
+        getProfile(accessToken).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(claims(accessToken).getSubject()));
     }
 
     @Test
@@ -113,6 +124,9 @@ class AccessTokenTests extends IntegrationTest {
         assertInvalid(valid(accessToken).claim("sid", 999999999));
         assertInvalid(valid(accessToken).subject(null));
         assertInvalid(valid(accessToken).subject("999999999"));
+        assertInvalid(valid(accessToken).subject(UUID.randomUUID().toString()));
+        // What tokens contained before stage 3: the integer id.
+        assertInvalid(valid(accessToken).subject(user(email).getId().toString()));
         // What tokens contained before H6.
         assertInvalid(valid(accessToken).subject(email));
     }

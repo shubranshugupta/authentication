@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -145,7 +146,7 @@ class AdminActionTests extends IntegrationTest {
     void adminsCanLogAUserOutEverywhere() throws Exception {
         ResultActions phone = login(email, PASSWORD);
 
-        perform(admin, withPassword(post(USERS + user(email).getId() + "/logout"), ADMIN_PASSWORD)).andExpect(status().isOk());
+        perform(admin, withPassword(post(USERS + user(email).getPublicId() + "/logout"), ADMIN_PASSWORD)).andExpect(status().isOk());
 
         getProfile(accessToken).andExpect(status().isUnauthorized());
         refresh(refreshCookie(phone)).andExpect(status().isUnauthorized());
@@ -183,7 +184,7 @@ class AdminActionTests extends IntegrationTest {
     @Test
     void theRoleMustBeOneThatExists() throws Exception {
         changeRole(email, "GOD").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MALFORMED_BODY"));
-        perform(admin, withPassword(put(USERS + user(email).getId() + "/role"), ADMIN_PASSWORD))
+        perform(admin, withPassword(put(USERS + user(email).getPublicId() + "/role"), ADMIN_PASSWORD))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.role").exists());
         assertThat(user(email).getRole()).isEqualTo(Role.USER);
     }
@@ -216,7 +217,7 @@ class AdminActionTests extends IntegrationTest {
 
     @Test
     void unknownUsersAre404() throws Exception {
-        for (MockHttpServletRequestBuilder request : actions(999999999, ADMIN_PASSWORD))
+        for (MockHttpServletRequestBuilder request : actions(UUID.randomUUID(), ADMIN_PASSWORD))
             perform(admin, request).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
     }
 
@@ -229,7 +230,7 @@ class AdminActionTests extends IntegrationTest {
             perform(admin, request).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.password").exists());
         for (MockHttpServletRequestBuilder request : actions(email, ""))
             perform(admin, request).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.password").exists());
-        perform(admin, post(USERS + user(email).getId() + "/lock")).andExpect(status().isBadRequest());
+        perform(admin, post(USERS + user(email).getPublicId() + "/lock")).andExpect(status().isBadRequest());
 
         nothingHappenedTo(email);
     }
@@ -258,7 +259,7 @@ class AdminActionTests extends IntegrationTest {
     @Test
     void wrongPasswordsAreLimitedLikeAtLogin() throws Exception {
         String ip = randomIp();
-        String lock = USERS + user(email).getId() + "/lock";
+        String lock = USERS + user(email).getPublicId() + "/lock";
         for (int i = 0; i < 5; i++)
             perform(admin, withPassword(post(lock), WRONG).with(from(ip))).andExpect(status().isForbidden());
 
@@ -278,7 +279,7 @@ class AdminActionTests extends IntegrationTest {
     @Test
     void theRightPasswordClearsTheWrongOnes() throws Exception {
         String ip = randomIp();
-        String unlock = USERS + user(email).getId() + "/unlock";
+        String unlock = USERS + user(email).getPublicId() + "/unlock";
         for (int round = 0; round < 3; round++) {
             for (int i = 0; i < 4; i++)
                 perform(admin, withPassword(post(unlock), WRONG).with(from(ip))).andExpect(status().isForbidden());
@@ -296,10 +297,10 @@ class AdminActionTests extends IntegrationTest {
 
     /** Every action that changes something, with this password (none if null). */
     private List<MockHttpServletRequestBuilder> actions(String email, String password) {
-        return actions(user(email).getId(), password);
+        return actions(user(email).getPublicId(), password);
     }
 
-    private static List<MockHttpServletRequestBuilder> actions(int id, String password) {
+    private static List<MockHttpServletRequestBuilder> actions(UUID id, String password) {
         String withPassword = password == null ? "" : ", \"password\": \"" + password + "\"";
         return List.of(
                 withPassword(post(USERS + id + "/lock"), password),
@@ -314,15 +315,15 @@ class AdminActionTests extends IntegrationTest {
     }
 
     private ResultActions lock(String email) throws Exception {
-        return perform(admin, withPassword(post(USERS + user(email).getId() + "/lock"), ADMIN_PASSWORD));
+        return perform(admin, withPassword(post(USERS + user(email).getPublicId() + "/lock"), ADMIN_PASSWORD));
     }
 
     private ResultActions unlock(String email) throws Exception {
-        return perform(admin, withPassword(post(USERS + user(email).getId() + "/unlock"), ADMIN_PASSWORD));
+        return perform(admin, withPassword(post(USERS + user(email).getPublicId() + "/unlock"), ADMIN_PASSWORD));
     }
 
     private ResultActions changeRole(String email, String role) throws Exception {
-        return perform(admin, put(USERS + user(email).getId() + "/role").contentType(MediaType.APPLICATION_JSON)
+        return perform(admin, put(USERS + user(email).getPublicId() + "/role").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"role\": \"" + role + "\", \"password\": \"" + ADMIN_PASSWORD + "\"}"));
     }
 

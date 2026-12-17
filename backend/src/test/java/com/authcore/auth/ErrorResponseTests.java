@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -150,7 +151,7 @@ class ErrorResponseTests extends IntegrationTest {
 
     @Test
     void unknownUser() throws Exception {
-        expect(404, "USER_NOT_FOUND", as(admin(), get("/api/v1/admin/users/999999999")));
+        expect(404, "USER_NOT_FOUND", as(admin(), get("/api/v1/admin/users/" + UUID.randomUUID())));
     }
 
     // ---- helpers -------------------------------------------------------------------

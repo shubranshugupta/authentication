@@ -332,7 +332,7 @@ public class AuthService {
 
     private TokenPair tokenPair(SessionTokens session) {
         String accessToken = jwtService.generateToken(
-                new AccessToken(session.userId(), session.tokenVersion(), session.sessionId()));
+                new AccessToken(session.publicId(), session.tokenVersion(), session.sessionId()));
         return new TokenPair(accessToken, session.refreshToken(), session.validFor());
     }
 }

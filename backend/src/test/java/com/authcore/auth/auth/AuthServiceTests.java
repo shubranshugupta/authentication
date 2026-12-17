@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
@@ -69,6 +70,8 @@ class AuthServiceTests {
     private static final String EMAIL = "jane@example.com";
     private static final ClientInfo CLIENT = new ClientInfo("203.0.113.7", "Firefox");
     private static final Duration WEEK = Duration.ofDays(7);
+    /** The public id of the users 1 and 7. */
+    private static final UUID PUBLIC_ID = UUID.fromString("0b6f3c1e-5d2a-4e8b-9f47-2c1d8a6e3b90");
 
     @Mock
     private UserRepository userRepository;
@@ -164,8 +167,8 @@ class AuthServiceTests {
     @Test
     void loginReturnsBothTokens() {
         passwordIsRight();
-        when(sessions.open(1, 5, CLIENT)).thenReturn(Optional.of(new SessionTokens(1, 5, 9L, "refresh", WEEK)));
-        when(jwtService.generateToken(new AccessToken(1, 5, 9L))).thenReturn("access");
+        when(sessions.open(1, 5, CLIENT)).thenReturn(Optional.of(new SessionTokens(1, PUBLIC_ID, 5, 9L, "refresh", WEEK)));
+        when(jwtService.generateToken(new AccessToken(PUBLIC_ID, 5, 9L))).thenReturn("access");
 
         when(devices.remember(1, "device")).thenReturn(new DeviceCheck("device", false));
 
@@ -180,7 +183,7 @@ class AuthServiceTests {
     @Test
     void aLoginFromANewDeviceIsEmailedToTheOwner() {
         passwordIsRight();
-        when(sessions.open(1, 5, CLIENT)).thenReturn(Optional.of(new SessionTokens(1, 5, 9L, "refresh", WEEK)));
+        when(sessions.open(1, 5, CLIENT)).thenReturn(Optional.of(new SessionTokens(1, PUBLIC_ID, 5, 9L, "refresh", WEEK)));
         when(devices.remember(1, null)).thenReturn(new DeviceCheck("new-device", true));
 
         assertThat(authService.login(EMAIL, "plain", CLIENT, null).deviceId()).isEqualTo("new-device");
@@ -206,8 +209,8 @@ class AuthServiceTests {
     void theRightCodeOpensTheSessionWithTheVersionThePasswordWasCheckedAt() {
         when(challenges.parse("challenge")).thenReturn(Optional.of(new LoginChallenges.Challenge(1, 5)));
         when(twoFactor.checkLogin(1, 5, "123456")).thenReturn(Optional.of(TwoFactorService.Method.APP));
-        when(sessions.open(1, 5, CLIENT)).thenReturn(Optional.of(new SessionTokens(1, 5, 9L, "refresh", WEEK)));
-        when(jwtService.generateToken(new AccessToken(1, 5, 9L))).thenReturn("access");
+        when(sessions.open(1, 5, CLIENT)).thenReturn(Optional.of(new SessionTokens(1, PUBLIC_ID, 5, 9L, "refresh", WEEK)));
+        when(jwtService.generateToken(new AccessToken(PUBLIC_ID, 5, 9L))).thenReturn("access");
         when(devices.remember(1, "device")).thenReturn(new DeviceCheck("device", false));
 
         assertThat(authService.completeLogin("challenge", "123456", CLIENT, "device"))
@@ -219,7 +222,7 @@ class AuthServiceTests {
     void aRecoveryCodeIsEmailedToTheOwner() {
         when(challenges.parse("challenge")).thenReturn(Optional.of(new LoginChallenges.Challenge(1, 5)));
         when(twoFactor.checkLogin(1, 5, "abcde-fghij")).thenReturn(Optional.of(TwoFactorService.Method.RECOVERY_CODE));
-        when(sessions.open(1, 5, CLIENT)).thenReturn(Optional.of(new SessionTokens(1, 5, 9L, "refresh", WEEK)));
+        when(sessions.open(1, 5, CLIENT)).thenReturn(Optional.of(new SessionTokens(1, PUBLIC_ID, 5, 9L, "refresh", WEEK)));
         when(devices.remember(1, null)).thenReturn(new DeviceCheck("device", false));
 
         authService.completeLogin("challenge", "abcde-fghij", CLIENT, null);
@@ -300,8 +303,8 @@ class AuthServiceTests {
 
     @Test
     void aRefreshWithoutANewRefreshTokenStillReturnsAnAccessToken() {
-        when(sessions.refresh("used", CLIENT)).thenReturn(new SessionTokens(1, 0, 9L, null, WEEK));
-        when(jwtService.generateToken(new AccessToken(1, 0, 9L))).thenReturn("access");
+        when(sessions.refresh("used", CLIENT)).thenReturn(new SessionTokens(1, PUBLIC_ID, 0, 9L, null, WEEK));
+        when(jwtService.generateToken(new AccessToken(PUBLIC_ID, 0, 9L))).thenReturn("access");
 
         assertThat(authService.refresh("used", CLIENT)).isEqualTo(new TokenPair("access", null, WEEK));
     }
@@ -309,7 +312,7 @@ class AuthServiceTests {
     @Test
     void tokensAreNotPrinted() {
         assertThat(new TokenPair("access", "refresh", WEEK).toString()).doesNotContain("access").doesNotContain("refresh");
-        assertThat(new SessionTokens(1, 0, 9L, "refresh", WEEK).toString()).doesNotContain("refresh");
+        assertThat(new SessionTokens(1, PUBLIC_ID, 0, 9L, "refresh", WEEK).toString()).doesNotContain("refresh");
     }
 
     // ---- requests that must not reveal accounts (H2) -----------------------------------
@@ -450,8 +453,8 @@ class AuthServiceTests {
         when(reauthentication.check(new PasswordConfirmation(7, "current", IP))).thenReturn(userWithVersion(3));
         when(passwordEncoder.encode("new")).thenReturn("new-hash");
         when(userRepository.findAndLockById(7)).thenReturn(Optional.of(user));
-        when(sessions.endAllExcept(user, 42L)).thenReturn(Optional.of(new SessionTokens(7, 4, 42L, null, WEEK)));
-        when(jwtService.generateToken(new AccessToken(7, 4, 42L))).thenReturn("access");
+        when(sessions.endAllExcept(user, 42L)).thenReturn(Optional.of(new SessionTokens(7, PUBLIC_ID, 4, 42L, null, WEEK)));
+        when(jwtService.generateToken(new AccessToken(PUBLIC_ID, 4, 42L))).thenReturn("access");
 
         assertThat(authService.changePassword(7, 42L, "current", "new", CLIENT)).isEqualTo("access");
 

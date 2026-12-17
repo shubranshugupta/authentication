@@ -240,7 +240,7 @@ class AuditLogTests extends IntegrationTest {
         String email = uniqueEmail();
         registerVerifiedUserAndLogin(email);
         int userId = user(email).getId();
-        String users = "/api/v1/admin/users/" + userId;
+        String users = "/api/v1/admin/users/" + user(email).getPublicId();
 
         mvc.perform(as(admin, post(users + "/lock").contentType(MediaType.APPLICATION_JSON).content(password(WRONG))))
                 .andExpect(status().isForbidden());

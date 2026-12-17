@@ -211,7 +211,7 @@ public class SessionService {
     }
 
     private static SessionTokens tokens(User user, UserSession session, @Nullable String token, Instant now) {
-        return new SessionTokens(user.getId(), user.getTokenVersion(), session.getId(), token,
+        return new SessionTokens(user.getId(), user.getPublicId(), user.getTokenVersion(), session.getId(), token,
                 Duration.between(now, session.getExpiresAt()));
     }
 

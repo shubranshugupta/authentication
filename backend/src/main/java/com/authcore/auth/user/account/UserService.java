@@ -30,6 +30,7 @@ public class UserService {
     public UserResponse getProfile(Integer userId) {
         User user = getUser(userId);
         return UserResponse.builder()
+                .id(user.getPublicId())
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
