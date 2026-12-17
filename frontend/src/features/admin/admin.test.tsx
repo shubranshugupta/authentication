@@ -1,18 +1,21 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { http } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { API, addUser, db, problem, server } from '@/test/backend'
+import { API, addUser, db, problem, publicId, server } from '@/test/backend'
 import { renderLoggedIn } from '@/test/session'
 
 /** Jane, logged in, is user 1 and an admin. */
-const ADMIN = { role: 'ADMIN' as const, id: 1 }
+const ADMIN = { role: 'ADMIN' as const, seq: 1 }
 
-/** Others besides the logged-in Jane (id 1): Bob (2), then users 3, 4, ... */
+/** Others besides the logged-in Jane (1): Bob (2), then users 3, 4, ... */
 function addOthers(count = 1) {
-  addUser({ id: 2, email: 'bob@example.com', firstName: 'Bob', lastName: 'Stone' })
+  addUser({ seq: 2, email: 'bob@example.com', firstName: 'Bob', lastName: 'Stone' })
   for (let i = 3; i <= count + 1; i++)
-    addUser({ id: i, email: `user${i}@example.com`, firstName: `User${i}`, lastName: null })
+    addUser({ seq: i, email: `user${i}@example.com`, firstName: `User${i}`, lastName: null })
 }
+
+/** The page of user number `seq`. */
+const userPage = (seq: number) => `/admin/users/${publicId(seq)}`
 
 const table = () => screen.findByRole('table', { name: 'Users' })
 const rows = async () =>
@@ -88,7 +91,7 @@ describe('the user list', () => {
     const view = await renderLoggedIn('/admin/users?page=2', ADMIN)
     await view.user.click(await screen.findByRole('link', { name: 'User21' }))
     expect(await screen.findByRole('heading', { name: 'User21', level: 1 })).toBeInTheDocument()
-    expect(view.location()).toBe('/admin/users/21')
+    expect(view.location()).toBe(userPage(21))
     await view.user.click(screen.getByRole('link', { name: 'All users' }))
     expect(view.location()).toBe('/admin/users?page=2')
   })
@@ -97,7 +100,7 @@ describe('the user list', () => {
 describe('a user’s page', () => {
   it('locks the account with the admin’s password, and unlocks it', async () => {
     addOthers()
-    const view = await renderLoggedIn('/admin/users/2', ADMIN)
+    const view = await renderLoggedIn(userPage(2), ADMIN)
     let dialog = await openAction(view, 'Lock')
     await view.user.type(dialog.getByLabelText('Your password'), 'correct-horse-battery')
     await view.user.click(dialog.getByRole('button', { name: 'Lock' }))
@@ -114,7 +117,7 @@ describe('a user’s page', () => {
 
   it('shows a wrong password in the dialog, and keeps the admin logged in', async () => {
     addOthers()
-    const view = await renderLoggedIn('/admin/users/2', ADMIN)
+    const view = await renderLoggedIn(userPage(2), ADMIN)
     const dialog = await openAction(view, 'Make admin')
     await view.user.type(dialog.getByLabelText('Your password'), 'not-my-password')
     await view.user.click(dialog.getByRole('button', { name: 'Make admin' }))
@@ -127,7 +130,7 @@ describe('a user’s page', () => {
 
   it('makes a user an admin, and the list shows it', async () => {
     addOthers()
-    const view = await renderLoggedIn('/admin/users/2', ADMIN)
+    const view = await renderLoggedIn(userPage(2), ADMIN)
     const dialog = await openAction(view, 'Make admin')
     await view.user.type(dialog.getByLabelText('Your password'), 'correct-horse-battery')
     await view.user.click(dialog.getByRole('button', { name: 'Make admin' }))
@@ -139,7 +142,7 @@ describe('a user’s page', () => {
   it('turns off two-factor authentication only when it’s on', async () => {
     addOthers()
     db.users.get('bob@example.com')!.twoFactor = true
-    const view = await renderLoggedIn('/admin/users/2', ADMIN)
+    const view = await renderLoggedIn(userPage(2), ADMIN)
     const dialog = await openAction(view, 'Turn off')
     await view.user.type(dialog.getByLabelText('Your password'), 'correct-horse-battery')
     await view.user.click(dialog.getByRole('button', { name: 'Turn off' }))
@@ -155,7 +158,7 @@ describe('a user’s page', () => {
       ),
     )
     db.users.get('bob@example.com')!.role = 'ADMIN'
-    const view = await renderLoggedIn('/admin/users/2', ADMIN)
+    const view = await renderLoggedIn(userPage(2), ADMIN)
     const dialog = await openAction(view, 'Remove admin')
     await view.user.type(dialog.getByLabelText('Your password'), 'correct-horse-battery')
     await view.user.click(dialog.getByRole('button', { name: 'Remove admin' }))
@@ -163,7 +166,7 @@ describe('a user’s page', () => {
   })
 
   it('marks the admin’s own page, and disables what admins can’t do to themselves', async () => {
-    await renderLoggedIn('/admin/users/1', ADMIN)
+    await renderLoggedIn(userPage(1), ADMIN)
     expect(await screen.findByText('You')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lock' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Remove admin' })).toBeDisabled()
@@ -171,7 +174,7 @@ describe('a user’s page', () => {
   })
 
   it('logging yourself out everywhere goes to the login page', async () => {
-    const view = await renderLoggedIn('/admin/users/1', ADMIN)
+    const view = await renderLoggedIn(userPage(1), ADMIN)
     const dialog = await openAction(view, 'Log out everywhere')
     expect(dialog.getByText(/This logs you out too/)).toBeInTheDocument()
     await view.user.type(dialog.getByLabelText('Your password'), 'correct-horse-battery')
@@ -179,7 +182,7 @@ describe('a user’s page', () => {
     await waitFor(() => expect(view.location()).toBe('/login'))
   })
 
-  it.each(['999', 'abc'])('says there’s no user %s', async (id) => {
+  it.each([publicId(999), '2', 'abc'])('says there’s no user %s', async (id) => {
     await renderLoggedIn(`/admin/users/${id}`, ADMIN)
     expect(await screen.findByText('No such user')).toBeInTheDocument()
   })
