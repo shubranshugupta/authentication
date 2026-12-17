@@ -2,6 +2,8 @@
 
 What production needs besides the three images (`api`, `web`, `notification`): RabbitMQ set up for them, TLS to it, and alerts. Everything here was tried against a real RabbitMQ 4.
 
+**To run everything on one server,** use [the install kit](compose/README.md) instead: it sets up RabbitMQ's users itself, and keeps RabbitMQ inside the server, so it needs no TLS. The alerts below still apply if you run Prometheus.
+
 ## RabbitMQ
 
 **1. Plugins.** `rabbitmq/enabled_plugins` turns on the management UI, Prometheus metrics, and the shovel, which [the runbook](../notification-service/RUNBOOK.md#sending-dead-letters-again) uses to send dead letters again. Mount it at `/etc/rabbitmq/enabled_plugins`, or enable the same plugins on a managed broker.

@@ -122,6 +122,7 @@ The people in the screenshots are made up.
 - OpenAPI documentation with Swagger UI.
 - MySQL or PostgreSQL, picked with one setting (`DB_TYPE`), with Flyway migrations for each and a test that keeps their schemas the same.
 - A Docker image for each part: the API, the notification service, and the web app served by nginx with strict security headers.
+- An install kit for one server: Docker Compose with HTTPS through Caddy, PostgreSQL, nightly backups, a restore script, and scripts that set it up and check it.
 - A script that sets up RabbitMQ for production with a user per service, each allowed only what it needs.
 - Releases published to Docker Hub for amd64 and arm64 when a version is tagged.
 - CI on every pull request, CodeQL scanning and Dependabot updates.
@@ -219,6 +220,16 @@ docker compose -f docker-compose.yml -f docker-compose.postgres.yml --env-file b
 | Notification service | `docker build -t authcore-notification notification-service` | No API: health and metrics on 8082 | RabbitMQ, Redis, the mail server and `NOTIFICATION_PAYLOAD_KEY`; `APP_NAME`, the logo and templates: see its [README](notification-service/README.md#settings) |
 | Web app | `docker build -t authcore-web frontend` | Port 8080, with nginx | `API_URL`, the API's public address; `APP_NAME`, `LOGO_URL` and `CAPTCHA_ENABLED`: see the [frontend README](frontend/README.md#docker-image) |
 
+### Install on a server
+
+[`deploy/compose`](deploy/compose/README.md) runs all of AuthCore on one Linux server: HTTPS through Caddy, PostgreSQL, nightly backups, and a script that builds the images and sets it all up. Point two domains at the server, then:
+
+```bash
+git clone --branch v2.0.0 --depth 1 https://github.com/shubranshugupta/authentication.git authcore
+cd authcore/deploy/compose
+./setup.sh
+```
+
 ### Published images
 
 Each release is published to Docker Hub as one repository, `<DOCKERHUB_USERNAME>/authcore`, with the part in the tag. All three are built for `linux/amd64` and `linux/arm64`:
@@ -282,7 +293,7 @@ authentication/
 │   └── Dockerfile
 ├── notification-service/    Sends the emails, from a RabbitMQ queue, with their templates (RUNBOOK.md: when its alerts fire)
 ├── contracts/email/         Sample email messages both services are tested against
-├── deploy/                  RabbitMQ setup (users, plugins), Prometheus alert rules and their tests
+├── deploy/                  The install kit for one server (compose/), RabbitMQ setup (users, plugins), Prometheus alert rules and their tests
 ├── examples/node-api/       A small API of your own that accepts AuthCore's tokens, run against AuthCore in CI
 ├── docker-compose.yml       MySQL, Redis, Mailpit, RabbitMQ and the notification service; with --profile app, the API and web app too
 ├── docker-compose.postgres.yml  On top of it: PostgreSQL instead of MySQL
@@ -297,6 +308,7 @@ authentication/
 - **[Frontend README](frontend/README.md)**: the pages, scripts, unit and end-to-end tests, accessibility, and the Docker image.
 - **[Notification service README](notification-service/README.md)**: the message format, retries and dead letters, sending real email, settings and tests.
 - **[Notification service runbook](notification-service/RUNBOOK.md)**: what to do when an email alert fires, and how to change `NOTIFICATION_PAYLOAD_KEY`.
+- **[Installing on a server](deploy/compose/README.md)**: everything on one server with Docker Compose. Setup, checks, updates, backups and restoring, your brand, and changing passwords and keys.
 - **[Deployment](deploy/README.md)**: RabbitMQ's users, plugins and TLS for production, and the Prometheus alert rules.
 - **API docs**: Swagger UI at http://localhost:8080/swagger-ui.html while the backend runs.
 

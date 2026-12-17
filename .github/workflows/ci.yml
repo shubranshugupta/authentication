@@ -72,6 +72,24 @@ jobs:
           docker run --rm -v "$PWD:/w" -w /w --entrypoint promtool prom/prometheus:v3.17.0 check rules alerts.yml
           docker run --rm -v "$PWD:/w" -w /w --entrypoint promtool prom/prometheus:v3.17.0 test rules alerts_test.yml
 
+  # The install kit (deploy/compose): its scripts pass shellcheck, and its compose file is valid.
+  install-kit:
+    name: Install kit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the scripts
+        working-directory: deploy
+        run: docker run --rm -v "$PWD:/w" -w /w koalaman/shellcheck:v0.12.0 -s sh compose/*.sh rabbitmq/setup.sh
+
+      - name: Check the compose file, with every setting filled in
+        working-directory: deploy/compose
+        run: |
+          sed -E 's/^([A-Z_]+)=$/\1=x/' env.example > .env
+          docker compose config --quiet
+
   notification:
     name: Notification service
     runs-on: ubuntu-latest
