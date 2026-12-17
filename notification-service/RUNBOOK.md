@@ -102,12 +102,12 @@ To **throw a dead letter away** instead (e.g. a refused address): **Get messages
 
 Every email in the backend's outbox and in RabbitMQ's queues was encrypted with the current key, and the notification service can only read it with that key. So change the key **only when nothing is in transit**:
 
-1. **Stop new emails:** stop the backend, or put it in maintenance. Emails are only made by requests.
+1. **Stop new emails, but keep the backend running:** block requests to the API at your reverse proxy (or show a maintenance page). Emails are only made by requests, and the backend's relay must keep running to publish what's already in its outbox.
 2. **Let everything drain:**
-   - `authcore_outbox_pending` must reach **0**;
-   - `notifications.email` and its retry queues must be **empty** (RabbitMQ's web UI → **Queues**);
+   - the backend's outbox must be empty: `authcore_outbox_pending` must reach **0**. Without Prometheus, read it from the backend's management port (`curl -s http://<backend>:8081/actuator/prometheus | grep '^authcore_outbox_pending'`), or ask the database: `select count(*) from outbox_messages where published_at is null;` must give `0`;
+   - `notifications.email` and its retry queues (`notifications.email.retry.<delay>ms`) must be **empty**: RabbitMQ's web UI → **Queues**, or `rabbitmqctl list_queues name messages` on the RabbitMQ server;
    - resend or throw away whatever is in `notifications.email.dlq`.
-3. **Set the new key on both services** (`openssl rand -base64 32`, the same value on both), and restart them.
-4. **Start the backend again.**
+3. **Set the new key on both services** (`openssl rand -base64 32`, the same value on both), and restart them. Keep a copy of the old key until step 4 is done, in case you need to go back.
+4. **Let requests in again** at the proxy, and send yourself an email (a password reset, say) to check it arrives.
 
 Any message encrypted with the old key that still turns up goes to the dead-letter queue with `x-error: data doesn't decrypt with this key for this message`. It can't be sent; the user can ask for a new code.

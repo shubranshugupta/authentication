@@ -18,7 +18,8 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 
 /**
- * Sends a rendered email over SMTP, with the logo inline (EmailLogo).
+ * Sends a rendered email over SMTP, with the logo inline (EmailLogo), and a plain-text part
+ * written from the HTML (PlainText).
  *
  * <p>Sorts failures for the retries: a mail server that answers 5xx for the address or the
  * message refuses it for good ({@link PermanentFailure}); anything else (no connection, a
@@ -44,7 +45,7 @@ public class EmailSender {
             helper.setTo(to);
             helper.setFrom(sender.from(), sender.fromName());
             helper.setSubject(subject);
-            helper.setText(html, true);
+            helper.setText(PlainText.of(html), html);
             helper.addInline(EmailLogo.CONTENT_ID, logo.image(), logo.contentType());
         } catch (MessagingException | UnsupportedEncodingException | MailParseException e) {
             throw new PermanentFailure("the email can't be built", e);

@@ -76,4 +76,5 @@ A minimal password reset template:
 - **Show values with `[[${...}]]` or `th:text`.** Both escape the value, so a user can't put HTML into your email through their name. Don't use `th:utext` or `[(${...})]`, which don't escape.
 - **Write the styles inline** (`style="..."`), as the built-in templates do. Many mail apps ignore `<style>` blocks.
 - **Images from your own website** work too. Some mail apps hide them until the reader allows them, which is why the logo is embedded instead.
+- **The plain-text version is made for you.** Every email also has a plain-text part, written from your HTML: spam filters score HTML-only emails worse, and some mail apps show only the text. Headings and paragraphs become paragraphs, a table's rows become lines, and a link becomes its text with its address after it, such as `Reset your password <https://...>`. Images, styles and anything hidden with `display: none` (like the preview text) are left out. So give every button and link readable text, and don't hide words the reader needs.
 - **Only mount templates your company wrote.** A template can contain expressions that run inside the service.

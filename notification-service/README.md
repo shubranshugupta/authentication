@@ -16,7 +16,7 @@ auth service ──> exchange authcore.notifications ──"email"──> queue 
 
 1. **Check** the message: version, fields, and a template name that's only lowercase letters, digits and underscores. A broken message goes to the dead-letter queue.
 2. **Skip repeats.** A message can arrive twice, so the ids of sent messages are kept in Redis for 7 days.
-3. **Decrypt** the template's values, **render** the template, and **send** the email over SMTP.
+3. **Decrypt** the template's values, **render** the template, and **send** the email over SMTP: the HTML, with the logo inline, and a plain-text part written from it.
 4. **Remember** the id, then **acknowledge** the message. A message is only acknowledged once it has been sent, or moved to a retry or dead-letter queue, so none is lost if the service stops.
 
 **Failures:**
