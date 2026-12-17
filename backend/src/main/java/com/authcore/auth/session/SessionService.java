@@ -26,6 +26,7 @@ import com.authcore.auth.notification.SecurityAlert;
 import com.authcore.auth.notification.SecurityNotifier;
 import com.authcore.auth.security.InvalidTokenException;
 import com.authcore.auth.security.TokenExpireException;
+import com.authcore.auth.security.TokenUser;
 import com.authcore.auth.user.User;
 import com.authcore.auth.user.UserRepository;
 
@@ -211,7 +212,7 @@ public class SessionService {
     }
 
     private static SessionTokens tokens(User user, UserSession session, @Nullable String token, Instant now) {
-        return new SessionTokens(user.getId(), user.getPublicId(), user.getTokenVersion(), session.getId(), token,
+        return new SessionTokens(user.getId(), TokenUser.of(user), user.getTokenVersion(), session.getId(), token,
                 Duration.between(now, session.getExpiresAt()));
     }
 

@@ -46,6 +46,7 @@ class AdminUserTests extends IntegrationTest {
         String accessToken = registerVerifiedUserAndLogin(email);
 
         assertThat(user(email).getRole()).isEqualTo(Role.ADMIN);
+        assertThat(claims(accessToken).get("roles", List.class)).containsExactly("ADMIN");
         getAs(accessToken, USERS).andExpect(status().isOk());
     }
 

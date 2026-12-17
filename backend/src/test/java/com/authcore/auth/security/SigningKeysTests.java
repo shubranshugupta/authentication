@@ -18,6 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.authcore.auth.common.AuthConfigProperties;
 import com.authcore.auth.security.SigningKeys.SigningKey;
+import com.authcore.auth.user.Role;
 
 import io.jsonwebtoken.security.Jwks;
 
@@ -147,9 +148,10 @@ class SigningKeysTests {
         JwtService before = jwtService(new SigningKeys(List.of(oldKey), null));
         JwtService during = jwtService(new SigningKeys(List.of(newKey, oldKey), null));
         JwtService after = jwtService(new SigningKeys(List.of(newKey), null));
-        AccessToken token = new AccessToken(UUID.randomUUID(), 0, 1L);
-        String fromTheOldKey = before.generateToken(token);
-        String fromTheNewKey = during.generateToken(token);
+        TokenUser user = user();
+        AccessToken token = new AccessToken(user.id(), 0, 1L);
+        String fromTheOldKey = before.generateToken(user, 0, 1L);
+        String fromTheNewKey = during.generateToken(user, 0, 1L);
 
         assertThat(during.parse(fromTheOldKey)).isEqualTo(token);
         assertThat(during.parse(fromTheNewKey)).isEqualTo(token);
@@ -164,7 +166,7 @@ class SigningKeysTests {
         String oldKey = write("old.pem", pem(rsa(2048))).toString();
         String newKey = write("new.pem", pem(rsa(2048))).toString();
         String expired = jwtService(new SigningKeys(List.of(oldKey), null), Duration.ofSeconds(-1))
-                .generateToken(new AccessToken(UUID.randomUUID(), 0, 1L));
+                .generateToken(user(), 0, 1L);
 
         assertThatThrownBy(() -> jwtService(new SigningKeys(List.of(newKey, oldKey), null)).parse(expired))
                 .isInstanceOf(TokenExpireException.class);
@@ -179,9 +181,13 @@ class SigningKeysTests {
     private static JwtService jwtService(SigningKeys keys, Duration lifetime) {
         AuthConfigProperties properties = new AuthConfigProperties();
         properties.getToken().setIssuer("https://auth.example.com");
-        properties.getToken().setAudience("example");
+        properties.getToken().setAudience(List.of("example"));
         properties.getLifetimes().setAccessToken(lifetime);
         return new JwtService(properties, keys);
+    }
+
+    private static TokenUser user() {
+        return new TokenUser(UUID.randomUUID(), "jane@example.com", true, "Jane", Role.USER);
     }
 
     private static String keyId(String token) {

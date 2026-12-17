@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.authcore.auth.common.AuthConfigProperties;
+import com.authcore.auth.security.JwtService;
 import com.authcore.auth.security.SigningKeys;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -55,7 +56,7 @@ public class WellKnownController {
     @GetMapping(path = DISCOVERY, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Discovery> discovery() {
         return ResponseEntity.ok().cacheControl(CACHED)
-                .body(new Discovery(properties.issuer(), properties.publicAddress(JWKS)));
+                .body(new Discovery(properties.issuer(), properties.publicAddress(JWKS), JwtService.CLAIMS));
     }
 
     public record KeySet(List<Key> keys) {
@@ -65,6 +66,7 @@ public class WellKnownController {
     public record Key(String kty, String use, String alg, String kid, String n, String e) {
     }
 
-    public record Discovery(String issuer, @JsonProperty("jwks_uri") String jwksUri) {
+    public record Discovery(String issuer, @JsonProperty("jwks_uri") String jwksUri,
+            @JsonProperty("claims_supported") List<String> claimsSupported) {
     }
 }

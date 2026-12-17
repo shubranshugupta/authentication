@@ -270,9 +270,21 @@ public class AuthConfigProperties {
         private @Nullable String devKeyFile;
         /** JWT_ISSUER: the "iss" of every access token, if not PUBLIC_URL (see issuer()). */
         private @Nullable String issuer;
-        /** The "aud" of every access token. Tokens with others are refused. */
-        @NotBlank
-        private String audience;
+        /**
+         * JWT_AUDIENCE: the "aud" of every access token, one or more names separated by
+         * commas, e.g. the APIs the tokens are for. AuthCore refuses tokens without all of them.
+         */
+        private List<String> audience = new ArrayList<>();
+
+        /** The audiences, without blanks around them. */
+        public List<String> audiences() {
+            return audience.stream().map(String::strip).filter(name -> !name.isEmpty()).toList();
+        }
+
+        @AssertTrue(message = "auth.token.audience (JWT_AUDIENCE) must name at least one audience")
+        public boolean isAudienceGiven() {
+            return audience != null && !audiences().isEmpty();
+        }
 
         // A check on a boolean, not on the field: the startup error prints the rejected
         // value, and that must not be the key.

@@ -136,9 +136,20 @@ class AuthConfigPropertiesTests {
     @Test
     void accessTokensNeedAnAudience() {
         TokenConfigProperties token = token(base64(32));
-        token.setAudience(" ");
+        for (List<String> none : List.of(List.<String>of(), List.of(" "), List.of("", " "))) {
+            token.setAudience(none);
+            assertThat(messages(VALIDATOR.validate(token))).as(none.toString())
+                    .containsExactly("auth.token.audience (JWT_AUDIENCE) must name at least one audience");
+        }
+    }
 
-        assertThat(VALIDATOR.validate(token)).hasSize(1);
+    @Test
+    void accessTokensCanHaveSeveralAudiences() {
+        TokenConfigProperties token = token(base64(32));
+        token.setAudience(List.of("orders-api", " billing-api ", ""));
+
+        assertThat(token.audiences()).containsExactly("orders-api", "billing-api");
+        assertThat(VALIDATOR.validate(token)).isEmpty();
     }
 
     /** Other apps fetch the keys from it, so a wrong one must not go unnoticed. */
@@ -203,7 +214,7 @@ class AuthConfigPropertiesTests {
         TokenConfigProperties token = new TokenConfigProperties();
         token.setSecretKey(secretKey);
         token.setIssuer("authcore");
-        token.setAudience("authcore");
+        token.setAudience(List.of("authcore"));
         return token;
     }
 

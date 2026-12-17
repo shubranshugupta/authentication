@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
 import javax.crypto.Mac;
@@ -19,6 +20,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 
+import com.authcore.auth.security.JwtService;
 import com.authcore.auth.support.IntegrationTest;
 
 import io.jsonwebtoken.Claims;
@@ -50,6 +52,19 @@ class AccessTokenTests extends IntegrationTest {
         assertThat(claims.getId()).isNotEmpty();
         assertThat(Duration.between(claims.getIssuedAt().toInstant(), claims.getExpiration().toInstant()))
                 .isEqualTo(Duration.ofMinutes(15));
+    }
+
+    /** For other apps: who the user is, without asking AuthCore. */
+    @Test
+    void tokensSayWhoTheUserIs() throws Exception {
+        String email = uniqueEmail();
+        Claims claims = claims(registerVerifiedUserAndLogin(email));
+
+        assertThat(claims.get("email", String.class)).isEqualTo(email);
+        assertThat(claims.get("email_verified", Boolean.class)).isTrue();
+        assertThat(claims.get("name", String.class)).isEqualTo("jane doe");
+        assertThat(claims.get("roles", List.class)).containsExactly("USER");
+        assertThat(claims.keySet()).containsExactlyInAnyOrderElementsOf(JwtService.CLAIMS);
     }
 
     /** The profile gives the same id as the token's "sub", so an app can match the two. */

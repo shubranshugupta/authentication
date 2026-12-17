@@ -28,7 +28,6 @@ import com.authcore.auth.notification.SecurityAlert;
 import com.authcore.auth.notification.SecurityNotifier;
 import com.authcore.auth.ratelimit.LoginThrottle;
 import com.authcore.auth.ratelimit.TooManyRequestsException;
-import com.authcore.auth.security.AccessToken;
 import com.authcore.auth.security.InvalidTokenException;
 import com.authcore.auth.security.JwtService;
 import com.authcore.auth.security.LoginDetails;
@@ -331,8 +330,7 @@ public class AuthService {
     }
 
     private TokenPair tokenPair(SessionTokens session) {
-        String accessToken = jwtService.generateToken(
-                new AccessToken(session.publicId(), session.tokenVersion(), session.sessionId()));
+        String accessToken = jwtService.generateToken(session.user(), session.tokenVersion(), session.sessionId());
         return new TokenPair(accessToken, session.refreshToken(), session.validFor());
     }
 }

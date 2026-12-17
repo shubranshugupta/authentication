@@ -1,6 +1,7 @@
 package com.authcore.auth.discovery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -48,7 +49,8 @@ class WellKnownTests extends IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=300, public"))
                 .andExpect(jsonPath("$.issuer").value(ISSUER))
-                .andExpect(jsonPath("$.jwks_uri").value(ISSUER + "/.well-known/jwks.json"));
+                .andExpect(jsonPath("$.jwks_uri").value(ISSUER + "/.well-known/jwks.json"))
+                .andExpect(jsonPath("$.claims_supported").value(hasItems("sub", "email", "email_verified", "name", "roles")));
     }
 
     @Test
