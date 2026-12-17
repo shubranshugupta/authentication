@@ -122,6 +122,8 @@ class EmailDeliveryTests {
         assertThat(email.get("From").get("Name").asString()).isEqualTo("AuthCore");
         JsonNode full = get("/api/v1/message/" + email.get("ID").asString());
         assertThat(full.get("HTML").asString()).contains("12345678", "Jane");
+        // The plain-text part, for spam filters and text-only mail apps.
+        assertThat(full.get("Text").asString()).contains("Hi Jane", "12345678").doesNotContain("<p", "font-family");
         assertThat(full.get("Inline")).isNotEmpty(); // the logo
         assertThat(redis.hasKey("notification:sent:" + id)).isTrue();
         assertThat(count("password_reset_email", "sent")).isEqualTo(1);

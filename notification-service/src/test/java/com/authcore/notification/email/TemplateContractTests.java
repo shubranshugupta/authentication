@@ -34,7 +34,7 @@ class TemplateContractTests {
     private final PathMatchingResourcePatternResolver resources = new PathMatchingResourcePatternResolver();
     private final EmailRenderer renderer = new EmailRenderer(engine(), BrandingTests.properties("Acme", null, null));
 
-    private static SpringTemplateEngine engine() {
+    static SpringTemplateEngine engine() {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix("templates/");
         resolver.setSuffix(".html");

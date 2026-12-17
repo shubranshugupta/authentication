@@ -16,6 +16,7 @@
 	<description>AuthCore's notification service: sends the emails the auth service asks for</description>
 	<properties>
 		<java.version>21</java.version>
+		<jsoup.version>1.24.1</jsoup.version>
 	</properties>
 	<dependencies>
 		<!-- The messages, from RabbitMQ -->
@@ -40,6 +41,12 @@
 		<dependency>
 			<groupId>org.eclipse.angus</groupId>
 			<artifactId>angus-mail</artifactId>
+		</dependency>
+		<!-- Reads the rendered HTML to write each email's plain-text part -->
+		<dependency>
+			<groupId>org.jsoup</groupId>
+			<artifactId>jsoup</artifactId>
+			<version>${jsoup.version}</version>
 		</dependency>
 		<!-- The ids of the messages already sent, so a repeat isn't sent twice -->
 		<dependency>
