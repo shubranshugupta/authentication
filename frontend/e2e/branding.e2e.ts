@@ -1,23 +1,14 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { API_URL, APP_URL, PASSWORD, codeIn, createUser, latestMail, uniqueEmail } from './support'
 
 // Only in CI's branded run: the backend, the notification service and the web image set up as
 // a company with its own brand would (APP_NAME=Acme, e2e/brand/, Cloudflare Turnstile's test
-// keys). The web app is the Docker image there, so its Content Security Policy is enforced.
+// keys). The web app is the Docker image there, so its Content Security Policy is enforced,
+// and any test that hits it fails (fixtures.ts).
 const APP_NAME = process.env.E2E_APP_NAME
 test.skip(!APP_NAME, 'Only in the branded run (E2E_APP_NAME)')
 
-/** Fails the test on anything the Content Security Policy blocks. */
-function watchCsp(page: Page) {
-  const blocked: string[] = []
-  page.on('console', (message) => {
-    if (message.text().includes('Content Security Policy')) blocked.push(message.text())
-  })
-  return () => expect(blocked, 'blocked by the Content Security Policy').toEqual([])
-}
-
 test('the web app shows the company’s name and logo, and the CAPTCHA', async ({ page }) => {
-  const noCspErrors = watchCsp(page)
   await page.goto('/login')
   const home = page.getByRole('link', { name: APP_NAME, exact: true })
   await expect(home).toBeVisible()
@@ -46,7 +37,6 @@ test('the web app shows the company’s name and logo, and the CAPTCHA', async (
   await expect(page).toHaveURL(/\/check-email$/)
 
   await expect(page.locator('body')).not.toContainText('AuthCore')
-  noCspErrors()
 })
 
 test('registering through the API needs the CAPTCHA', async ({ request }) => {

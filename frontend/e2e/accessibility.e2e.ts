@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { PASSWORD, accountMenu, createUser, logIn } from './support'
 
 // axe, the engine behind Lighthouse's accessibility score, on every page in both themes:

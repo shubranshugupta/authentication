@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { PASSWORD, accountMenu, createUser, latestEmail, logIn, logOut, nextCode } from './support'
 
 test('turn on two-factor authentication, log in with the app and a recovery code, turn it off', async ({ page }) => {
