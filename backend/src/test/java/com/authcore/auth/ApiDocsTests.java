@@ -6,12 +6,25 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 
 import com.authcore.auth.support.IntegrationTest;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.cfg.JsonNodeFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** F3: the OpenAPI description and Swagger UI. */
 class ApiDocsTests extends IntegrationTest {
@@ -47,6 +60,43 @@ class ApiDocsTests extends IntegrationTest {
                 .andExpect(jsonPath("$.components.schemas.ChangeRoleRequest.required").value(
                         org.hamcrest.Matchers.containsInAnyOrder("role", "password")));
     }
+
+    /**
+     * docs/openapi.json, attached to every release, is this API's description. After a change
+     * to the API, write it again with: ./mvnw test -Dtest=ApiDocsTests -Dopenapi.write=true,
+     * and commit it with the change, so the diff shows what changed.
+     */
+    @Test
+    void theOpenApiFileMatchesTheApi() throws Exception {
+        String json = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        ObjectNode api = (ObjectNode) OPENAPI_FILE_FORMAT.readTree(json);
+        api.remove("servers"); // the test's own address; each install has its own
+        // springdoc lists the tags in no fixed order
+        ArrayNode tags = (ArrayNode) api.get("tags");
+        List<JsonNode> sorted = new ArrayList<>();
+        tags.forEach(sorted::add);
+        sorted.sort(Comparator.comparing(tag -> tag.path("name").asString()));
+        tags.removeAll().addAll(sorted);
+        // Jackson indents with the system's line breaks: the file always has \n.
+        String expected = OPENAPI_FILE_FORMAT.writeValueAsString(api).replace("\r\n", "\n") + "\n";
+
+        if (Boolean.getBoolean("openapi.write")) {
+            Files.writeString(OPENAPI_FILE, expected);
+        }
+        assertThat(Files.exists(OPENAPI_FILE)).as("%s exists", OPENAPI_FILE).isTrue();
+        assertThat(Files.readString(OPENAPI_FILE).replace("\r\n", "\n"))
+                .as("%s is out of date: write it again (see this test's comment)", OPENAPI_FILE)
+                .isEqualTo(expected);
+    }
+
+    private static final Path OPENAPI_FILE = Path.of("..", "docs", "openapi.json").toAbsolutePath().normalize();
+
+    /** Sorted keys and two-space indents, so the file only changes where the API does. */
+    private static final JsonMapper OPENAPI_FILE_FORMAT = JsonMapper.builder()
+            .enable(JsonNodeFeature.WRITE_PROPERTIES_SORTED)
+            .enable(SerializationFeature.INDENT_OUTPUT)
+            .build();
 
     @Test
     void swaggerUiIsServedWithoutALogin() throws Exception {
