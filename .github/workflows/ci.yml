@@ -254,6 +254,78 @@ jobs:
             ${{ runner.temp }}/notification.log
           retention-days: 7
 
+  # Another service accepting AuthCore's tokens (examples/node-api), with the public keys
+  # alone. The backend signs as in production, with a key from a PEM file, for two
+  # audiences, and its tokens last 5 seconds, so that the sample's expiry test runs too.
+  sample-api:
+    name: Sample API (Node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AUTH_ADMIN_EMAILS: sample-admin@example.com
+      SAMPLE_ADMIN_EMAIL: sample-admin@example.com
+      JWT_AUDIENCE: authcore,orders-api
+      AUTHCORE_AUDIENCE: orders-api
+      AUTH_LIFETIMES_ACCESSTOKEN: 5s
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: examples/node-api/package-lock.json
+
+      # Throwaway keys: nothing outlives this run.
+      - name: Make the backend's keys
+        run: |
+          for name in JWT_SECRET_KEY:48 TOTP_ENCRYPTION_KEY:32; do
+            value="$(openssl rand -base64 "${name#*:}")"
+            echo "::add-mask::$value"
+            echo "${name%%:*}=$value" >> "$GITHUB_ENV"
+          done
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$RUNNER_TEMP/signing-key.pem"
+          echo "JWT_SIGNING_KEYS=$RUNNER_TEMP/signing-key.pem" >> "$GITHUB_ENV"
+
+      - name: Start MySQL, Redis, Mailpit, RabbitMQ and the notification service
+        run: docker compose up -d --wait mysql redis mailpit rabbitmq notification
+
+      - name: Build the backend
+        working-directory: backend
+        run: ./mvnw -B -DskipTests package
+
+      - name: Start the backend
+        working-directory: backend
+        run: |
+          nohup java -jar target/*.jar > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8081/actuator/health > /dev/null && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/backend.log"
+          exit 1
+
+      - name: Run the sample API's tests
+        working-directory: examples/node-api
+        run: |
+          npm ci
+          npm test
+
+      - name: Keep the backend's log of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sample-api-backend-log
+          path: ${{ runner.temp }}/backend.log
+          retention-days: 7
+
   docker:
     name: Docker image
     needs: test

@@ -1,0 +1,16 @@
+{
+  "name": "authcore-sample-node-api",
+  "private": true,
+  "description": "A small API that accepts AuthCore's access tokens, checking them with its public keys.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
+  }
+}
