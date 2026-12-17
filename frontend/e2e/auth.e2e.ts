@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { PASSWORD, accountMenu, codeIn, createUser, latestEmail, logIn, logOut, uniqueEmail } from './support'
 
 test('register, verify the email, log in and log out', async ({ page }) => {

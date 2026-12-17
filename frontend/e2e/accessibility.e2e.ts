@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { PASSWORD, accountMenu, createUser, logIn } from './support'
 
 // axe, the engine behind Lighthouse's accessibility score, on every page in both themes:
@@ -75,18 +76,24 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.getByLabel('Setup key')).toBeVisible()
       await expectAccessible(page)
     })
-
-    test('the admin pages', async ({ page }) => {
-      const adminEmail = process.env.E2E_ADMIN_EMAIL
-      test.skip(!adminEmail, 'Set E2E_ADMIN_EMAIL to an email in the backend’s AUTH_ADMIN_EMAILS.')
-      await createUser('admin', adminEmail)
-      await logIn(page, adminEmail!)
-      await expect(accountMenu(page)).toBeVisible()
-      await page.goto('/admin/users')
-      await expect(page.getByRole('table', { name: 'Users' }).getByRole('link').first()).toBeVisible()
-      await expectAccessible(page)
-      await page.getByRole('table', { name: 'Users' }).getByRole('link').first().click()
-      await expectAccessible(page)
-    })
   })
 }
+
+// One test for both themes: the admin's email is fixed, so two tests would register it at the
+// same time, and the one told "already exists" could log in before the other had verified it.
+test('the admin pages, in both themes', async ({ page }) => {
+  const adminEmail = process.env.E2E_ADMIN_EMAIL
+  test.skip(!adminEmail, 'Set E2E_ADMIN_EMAIL to an email in the backend’s AUTH_ADMIN_EMAILS.')
+  await createUser('admin', adminEmail)
+  await logIn(page, adminEmail!)
+  await expect(accountMenu(page)).toBeVisible()
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.goto('/admin/users')
+    await expect(page.getByRole('table', { name: 'Users' }).getByRole('link').first()).toBeVisible()
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme)
+    await expectAccessible(page)
+    await page.getByRole('table', { name: 'Users' }).getByRole('link').first().click()
+    await expectAccessible(page)
+  }
+})
