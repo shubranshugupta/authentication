@@ -26,3 +26,4 @@ auth:
         # Test-only key (base64 of "test-only-notification-key-32-by").
         payload-key: dGVzdC1vbmx5LW5vdGlmaWNhdGlvbi1rZXktMzItYnk=
         relay-interval-ms: 200
+        relay-max-backoff-ms: 2000

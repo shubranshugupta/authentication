@@ -39,4 +39,10 @@ USER app
 ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8082
 
+# Healthy once it's ready for work (/actuator/health/readiness on the management port), for
+# "docker ps" and Compose's depends_on: service_healthy. Kubernetes and ECS use their own
+# probes instead. The image has no curl: bash's /dev/tcp sends the request.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/${MANAGEMENT_PORT:-8082} && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]

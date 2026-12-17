@@ -95,7 +95,7 @@ services:
       rabbitmq:
         condition: service_healthy
       notification:
-        condition: service_started
+        condition: service_healthy
     environment:
       # dev, not the image's prod: its defaults match this file, and RabbitMQ here has no TLS.
       SPRING_PROFILES_ACTIVE: dev
@@ -165,7 +165,8 @@ services:
     build: ./frontend
     profiles: ["app"]
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     environment:
       API_URL: http://localhost:8080
       APP_NAME: ${APP_NAME:-AuthCore}

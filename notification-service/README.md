@@ -150,7 +150,7 @@ In `prod` (`SPRING_PROFILES_ACTIVE=prod`, the Docker image's default), the app d
 
 ## Health and metrics
 
-- **`/actuator/health/readiness`** needs RabbitMQ and Redis. SMTP isn't part of it: while the mail server is down, messages wait in the retry queues.
+- **`/actuator/health/readiness`** needs RabbitMQ and Redis. SMTP isn't part of it: while the mail server is down, messages wait in the retry queues. The Docker image's `HEALTHCHECK` asks it, so `docker ps` shows the service as `healthy`.
 - **`notification_emails_total{template, outcome}`** counts each outcome:
   - `sent`;
   - `duplicate`: a repeat, skipped;

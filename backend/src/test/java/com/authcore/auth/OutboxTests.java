@@ -3,6 +3,7 @@ package com.authcore.auth;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -172,6 +173,36 @@ class OutboxTests extends IntegrationTest {
         }
         await(() -> published(id));
         receive(id);
+    }
+
+    /** One warning per outage, not one every round, and fewer rounds the longer it lasts. */
+    @Test
+    void anOutageIsLoggedOnceAndTriedLessOften(CapturedOutput output) throws Exception {
+        Binding binding = new Binding(QUEUE, Binding.DestinationType.QUEUE, QueueConfig.EXCHANGE, QueueConfig.ROUTING_KEY, null);
+        admin.removeBinding(binding);
+        int logged = output.getOut().length();
+        String to = uniqueEmail();
+        String id;
+        try {
+            events.publishEvent(new EmailRequested(to, "Password Reset", "password_reset_email", values()));
+            id = message(to).get("id").asString();
+            await(() -> attempts(id) >= 4);
+            // Every 200 ms, 4 attempts would take under a second: 400, 800 and 1,600 ms apart, it's
+            // nearly 3 seconds.
+            long start = System.nanoTime();
+            int before = attempts(id);
+            await(() -> attempts(id) > before);
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThan(Duration.ofMillis(800));
+        } finally {
+            admin.declareBinding(binding);
+        }
+        await(() -> published(id));
+        receive(id);
+        await(() -> output.getOut().substring(logged).contains("The outbox is published again"));
+
+        String during = output.getOut().substring(logged);
+        assertThat(during.split("The outbox couldn't be published", -1)).hasSize(2);
+        assertThat(during).doesNotContain("weren't published; they're tried again");
     }
 
     @Test

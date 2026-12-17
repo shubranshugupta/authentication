@@ -168,7 +168,7 @@ The [backend README](backend/README.md#how-it-works) explains each part in detai
 
 ## Quick start
 
-You need **Java 21**, **Node 24** and **Docker**.
+You need **Java 21** or newer (CI and the images use 25), **Node 24** and **Docker**.
 
 **1. Start the backend**
 
