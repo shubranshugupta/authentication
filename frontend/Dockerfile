@@ -15,7 +15,8 @@
 # ---- build ----
 # On the builder's own platform, even for another one: the built files are the same on
 # every platform, so an arm64 image doesn't need Node to run under emulation.
-FROM --platform=$BUILDPLATFORM node:24-alpine AS build
+# Exact versions, so a build can be repeated; Dependabot proposes the updates.
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine3.25 AS build
 WORKDIR /build
 
 # Dependencies first: they change less often than the code, so this layer stays cached.
@@ -40,7 +41,8 @@ RUN HASH="$(node -e " \
     && grep -q "$HASH" docker/security-headers.inc.template
 
 # ---- run ----
-FROM nginxinc/nginx-unprivileged:stable-alpine
+# nginx's stable line (even minor version), as an exact version.
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24
 
 # When the container starts, the script writes /config.js and works out the values nginx
 # then fills in these templates (see the script).

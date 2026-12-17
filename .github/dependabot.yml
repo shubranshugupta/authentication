@@ -49,3 +49,9 @@ updates:
       # Node only builds the app; its major version follows frontend/.nvmrc, changed on purpose.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
+      # Only fixes within nginx's stable line (1.30.x). Odd minor versions (1.31) are its
+      # mainline; move to the next stable line (1.32) on purpose.
+      - dependency-name: "nginxinc/nginx-unprivileged"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
