@@ -115,12 +115,13 @@ else
     set_env JWT_SECRET_KEY "$(openssl rand -base64 48 | tr -d '\n')"
     set_env TOTP_ENCRYPTION_KEY "$(openssl rand -base64 32)"
     set_env NOTIFICATION_PAYLOAD_KEY "$(openssl rand -base64 32)"
-    echo "Wrote .env. Keep a copy of it somewhere safe."
+    set_env BACKUP_USER "$(id -u):$(id -g)"
+    echo "Wrote .env. Keep a copy of it somewhere safe: without it, the backups can't be used."
 fi
 chmod 600 .env
 
-mkdir -p secrets brand
-chmod 700 secrets
+mkdir -p secrets backups brand
+chmod 700 secrets backups
 # The web app and the notification service read your logo and templates as their own users.
 chmod 755 brand
 if [ ! -f secrets/signing-key.pem ]; then

@@ -1,5 +1,5 @@
 # AuthCore on one server: the API, the web app and the notification service, with
-# PostgreSQL, Redis, RabbitMQ, and Caddy for HTTPS in front.
+# PostgreSQL, Redis, RabbitMQ, nightly backups, and Caddy for HTTPS in front.
 #
 # Install with ./setup.sh, which writes .env and starts everything (README.md). After that:
 #   docker compose up -d          start, or apply a change to .env
@@ -191,6 +191,29 @@ services:
       interval: 10s
       timeout: 5s
       retries: 30
+    logging: *logging
+
+  # A dump of the database every night at BACKUP_TIME (UTC), into ./backups; the newest
+  # BACKUP_KEEP are kept. Take one now: docker compose exec backup backup now
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # The host user who ran setup.sh, so the dumps are theirs to copy elsewhere.
+    user: ${BACKUP_USER:-0:0}
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${DB_DATABASE:-auth}
+      PGUSER: ${DB_USER:-auth}
+      PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+    volumes:
+      - ./backup.sh:/usr/local/bin/backup:ro
+      - ./backups:/backups
     logging: *logging
 
 volumes:

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks an AuthCore install: the services, HTTPS, the email path and the disk.
+# Checks an AuthCore install: the services, HTTPS, the email path, the backups and the disk.
 #
 #   ./check.sh
 #
@@ -31,7 +31,7 @@ app=$(env_get APP_DOMAIN)
 api=$(env_get API_DOMAIN)
 
 echo "Services"
-for service in caddy api notification web postgres redis rabbitmq; do
+for service in caddy api notification web postgres redis rabbitmq backup; do
     status=$(docker compose ps --format '{{.State}} {{.Health}}' "$service" 2>/dev/null | head -n 1)
     state=${status%% *}
     health=${status#"$state"}
@@ -108,6 +108,21 @@ case $pending in
     '' | *[!0-9]*) warn "the API's outbox can't be read yet" ;;
     *) warn "$pending email(s) waiting in the API's outbox: if this stays, docker compose logs api" ;;
 esac
+
+echo "Backups"
+# shellcheck disable=SC2012 # the names are ours: no spaces or line breaks
+newest=$(ls -1t backups/auth-*.dump 2>/dev/null | head -n 1)
+if [ -z "$newest" ]; then
+    warn "no backup yet: the first is at $(env_get BACKUP_TIME) UTC, or now: docker compose exec backup backup now"
+else
+    hours=$((($(date +%s) - $(date -r "$newest" +%s)) / 3600))
+    size=$(du -h "$newest" | cut -f1)
+    if [ "$hours" -gt 26 ]; then
+        bad "the newest backup is $hours hours old: $newest. docker compose logs backup"
+    else
+        ok "the newest backup is $hours hours old: $newest ($size)"
+    fi
+fi
 
 echo "Disk"
 seen=
