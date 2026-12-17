@@ -41,7 +41,9 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          # The Java the images run (eclipse-temurin:25). The code is compiled for 21
+          # (pom.xml), so it runs there too.
+          java-version: '25'
           cache: maven
           cache-dependency-path: backend/pom.xml
 
@@ -85,7 +87,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'   # as the image
           cache: maven
           cache-dependency-path: notification-service/pom.xml
 
@@ -173,7 +175,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'   # as the image
           cache: maven
           cache-dependency-path: backend/pom.xml
 
@@ -273,7 +275,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'   # as the image
           cache: maven
           cache-dependency-path: backend/pom.xml
 
